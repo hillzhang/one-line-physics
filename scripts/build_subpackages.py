@@ -144,6 +144,15 @@ def main():
         else:
             print(f"  [Warning] 未找到素材: {img}")
             
+    # 微信小游戏分包规范：分包根目录必须包含 game.js 入口文件
+    print("\n4. 生成分包入口文件 game.js...")
+    with open(os.path.join(CORE_DIR, 'game.js'), 'w') as f:
+        f.write('// Subpackage entry for subCoreAssets\n')
+    with open(os.path.join(THEME_DIR, 'game.js'), 'w') as f:
+        f.write('// Subpackage entry for subThemeAssets\n')
+    print("  [Entry] subCoreAssets/game.js")
+    print("  [Entry] subThemeAssets/game.js")
+            
     core_sz = get_dir_size(CORE_DIR) / (1024 * 1024)
     theme_sz = get_dir_size(THEME_DIR) / (1024 * 1024)
     total_sz = core_sz + theme_sz
