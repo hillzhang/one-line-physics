@@ -12,7 +12,8 @@ try {
 } catch (e) {
     console.error('[PIXI] Failed to install unsafe-eval patch:', e);
 }
-const CLOUD_STORAGE_BASE = 'https://7072-prod-d5gnecgcl8574e82a-1441836262.tcb.qcloud.la/';
+const CORE_ASSETS = 'subCoreAssets/';
+const THEME_ASSETS = 'subThemeAssets/';
 import { LevelGenerator, TileData } from './core/LevelGenerator';
 import { loadingArtBase64 } from './loadingArtBase64';
 
@@ -179,9 +180,25 @@ let clearAudioBuffer: any = null;
 let clickAudioBuffer: any = null;
 
 if (typeof wx !== 'undefined') {
+    // 确保分包安全就绪
+    if (wx.loadSubpackage) {
+        wx.loadSubpackage({
+            name: 'subCoreAssets',
+            success: () => console.log('[Subpackage] subCoreAssets 就绪'),
+            fail: (err) => console.error('[Subpackage] subCoreAssets 加载失败:', err),
+            complete: () => {}
+        });
+        wx.loadSubpackage({
+            name: 'subThemeAssets',
+            success: () => console.log('[Subpackage] subThemeAssets 就绪'),
+            fail: (err) => console.error('[Subpackage] subThemeAssets 加载失败:', err),
+            complete: () => {}
+        });
+    }
+
     if (wx.createInnerAudioContext) {
         bgmAudio = wx.createInnerAudioContext();
-        bgmAudio.src = `${CLOUD_STORAGE_BASE}assets/bgm_new.mp3`;
+        bgmAudio.src = CORE_ASSETS + 'audio/bgm_new.mp3';
         bgmAudio.loop = true;
         bgmAudio.volume = 0.5;
 
@@ -198,32 +215,20 @@ if (typeof wx !== 'undefined') {
         webAudioCtx = wx.createWebAudioContext();
         const fs = wx.getFileSystemManager();
 
-        wx.downloadFile({
-            url: `${CLOUD_STORAGE_BASE}assets/clear.wav`,
-            success: (dlRes: any) => {
-                if (dlRes.statusCode === 200) {
-                    fs.readFile({
-                        filePath: dlRes.tempFilePath,
-                        success: (res: any) => {
-                            webAudioCtx.decodeAudioData(res.data, (buffer: any) => clearAudioBuffer = buffer, (err: any) => console.error(err));
-                        }
-                    });
-                }
-            }
+        fs.readFile({
+            filePath: CORE_ASSETS + 'audio/clear.wav',
+            success: (res: any) => {
+                webAudioCtx.decodeAudioData(res.data, (buffer: any) => clearAudioBuffer = buffer, (err: any) => console.error(err));
+            },
+            fail: (err: any) => console.error('读取 clear.wav 失败:', err)
         });
 
-        wx.downloadFile({
-            url: `${CLOUD_STORAGE_BASE}assets/click.wav`,
-            success: (dlRes: any) => {
-                if (dlRes.statusCode === 200) {
-                    fs.readFile({
-                        filePath: dlRes.tempFilePath,
-                        success: (res: any) => {
-                            webAudioCtx.decodeAudioData(res.data, (buffer: any) => clickAudioBuffer = buffer, (err: any) => console.error(err));
-                        }
-                    });
-                }
-            }
+        fs.readFile({
+            filePath: CORE_ASSETS + 'audio/click.wav',
+            success: (res: any) => {
+                webAudioCtx.decodeAudioData(res.data, (buffer: any) => clickAudioBuffer = buffer, (err: any) => console.error(err));
+            },
+            fail: (err: any) => console.error('读取 click.wav 失败:', err)
         });
     }
 }
@@ -537,53 +542,53 @@ const savePlayerData = (mode: 'main' | 'daily' = 'main', scoreValue?: number) =>
     }
 };
 
-const fruitBase = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_fruits.png');
+const fruitBase = PIXI.BaseTexture.from(CORE_ASSETS + 'sprite_fruits.png');
 fruitBase.setSize(512, 512);
-const catBase = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_cats.png');
+const catBase = PIXI.BaseTexture.from(CORE_ASSETS + 'sprite_cats.png');
 catBase.setSize(512, 512);
-const dessertBase = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_desserts.png');
+const dessertBase = PIXI.BaseTexture.from(CORE_ASSETS + 'sprite_desserts.png');
 dessertBase.setSize(512, 512);
 
-const fruitBase2 = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_fruits_2.png');
+const fruitBase2 = PIXI.BaseTexture.from(CORE_ASSETS + 'sprite_fruits_2.png');
 fruitBase2.setSize(512, 512);
-const catBase2 = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_cats_2.png');
+const catBase2 = PIXI.BaseTexture.from(CORE_ASSETS + 'sprite_cats_2.png');
 catBase2.setSize(512, 512);
-const dessertBase2 = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_desserts_2.png');
+const dessertBase2 = PIXI.BaseTexture.from(CORE_ASSETS + 'sprite_desserts_2.png');
 dessertBase2.setSize(512, 512);
 
-const oceanBase = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_ocean.png');
+const oceanBase = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_ocean.png');
 oceanBase.setSize(512, 512);
-const oceanBase2 = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_ocean_2.png');
+const oceanBase2 = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_ocean_2.png');
 oceanBase2.setSize(512, 512);
 
-const carBase = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_cars.png');
+const carBase = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_cars.png');
 carBase.setSize(512, 512);
-const carBase2 = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_cars_2.png');
+const carBase2 = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_cars_2.png');
 carBase2.setSize(512, 512);
 
-const animalBase = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_animals.png');
+const animalBase = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_animals.png');
 animalBase.setSize(512, 512);
-const animalBase2 = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_animals_2.png');
+const animalBase2 = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_animals_2.png');
 animalBase2.setSize(512, 512);
 
-const succulentBase = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_succulents.png');
+const succulentBase = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_succulents.png');
 succulentBase.setSize(512, 512);
-const succulentBase2 = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_succulents_2.png');
+const succulentBase2 = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_succulents_2.png');
 succulentBase2.setSize(512, 512);
 
-const spaceBase = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_space.png');
+const spaceBase = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_space.png');
 spaceBase.setSize(512, 512);
-const spaceBase2 = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_space_2.png');
+const spaceBase2 = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_space_2.png');
 spaceBase2.setSize(512, 512);
 
-const sushiBase = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_sushi.png');
+const sushiBase = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_sushi.png');
 sushiBase.setSize(512, 512);
-const sushiBase2 = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_sushi_2.png');
+const sushiBase2 = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_sushi_2.png');
 sushiBase2.setSize(512, 512);
 
-const gemsBase = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_gems.png');
+const gemsBase = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_gems.png');
 gemsBase.setSize(512, 512);
-const gemsBase2 = PIXI.BaseTexture.from(CLOUD_STORAGE_BASE + 'assets/sprite_gems_2.png');
+const gemsBase2 = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_gems_2.png');
 gemsBase2.setSize(512, 512);
 
 function extractGridTextures(baseTex: PIXI.BaseTexture): PIXI.Texture[] {
@@ -662,15 +667,15 @@ const SHOP_ITEMS = {
 } as any;
 
 // ================= 背景 =================
-const homeBgTexture = PIXI.Texture.from(CLOUD_STORAGE_BASE + 'assets/bg.png');
+const homeBgTexture = PIXI.Texture.from(CORE_ASSETS + 'bg.png');
 const themeTextures = [
-    PIXI.Texture.from(CLOUD_STORAGE_BASE + 'assets/game_board_bg.png'),        // 清新草地
-    PIXI.Texture.from(CLOUD_STORAGE_BASE + 'assets/game_board_bg_beach.png'),  // 阳光沙滩
-    PIXI.Texture.from(CLOUD_STORAGE_BASE + 'assets/game_board_bg_autumn.png'), // 秋日森林
-    PIXI.Texture.from(CLOUD_STORAGE_BASE + 'assets/game_board_bg_night.png'),  // 魔法星空
-    PIXI.Texture.from(CLOUD_STORAGE_BASE + 'assets/game_board_bg_snow.png'),   // 凛冬雪山
-    PIXI.Texture.from(CLOUD_STORAGE_BASE + 'assets/game_board_bg_solid_green.png'), // 护眼静绿
-    PIXI.Texture.from(CLOUD_STORAGE_BASE + 'assets/game_board_bg_solid_blue.png')   // 清爽浅蓝
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // 清新草地 (默认)
+    PIXI.Texture.from(THEME_ASSETS + 'game_board_bg_beach.png'),  // 阳光沙滩 (解锁)
+    PIXI.Texture.from(THEME_ASSETS + 'game_board_bg_autumn.png'), // 秋日森林 (解锁)
+    PIXI.Texture.from(THEME_ASSETS + 'game_board_bg_night.png'),  // 魔法星空 (解锁)
+    PIXI.Texture.from(THEME_ASSETS + 'game_board_bg_snow.png'),   // 凛冬雪山 (解锁)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg_solid_green.png'), // 护眼静绿 (默认)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg_solid_blue.png')   // 清爽浅蓝 (默认)
 ];
 const bgSprite = new PIXI.Sprite(homeBgTexture);
 const scale = Math.max(screenWidth / 1024, screenHeight / 1024);
@@ -3572,12 +3577,12 @@ function loadLevel(level: number) {
 }
 
 const tileSkinTextures: Record<string, PIXI.Texture> = {
-    'default': PIXI.Texture.from(CLOUD_STORAGE_BASE + 'assets/tile_default_v7.png'),
-    'mahjong': PIXI.Texture.from(CLOUD_STORAGE_BASE + 'assets/tile_mahjong_v7.png'),
-    'jelly': PIXI.Texture.from(CLOUD_STORAGE_BASE + 'assets/tile_jelly_v7.png'),
-    'wood': PIXI.Texture.from(CLOUD_STORAGE_BASE + 'assets/tile_wood_v7.png'),
-    'metal': PIXI.Texture.from(CLOUD_STORAGE_BASE + 'assets/tile_metal_v7.png'),
-    'biscuit': PIXI.Texture.from(CLOUD_STORAGE_BASE + 'assets/tile_biscuit_v7.png')
+    'default': PIXI.Texture.from(CORE_ASSETS + 'tile_default_v7.png'),
+    'mahjong': PIXI.Texture.from(CORE_ASSETS + 'tile_mahjong_v7.png'),
+    'jelly': PIXI.Texture.from(CORE_ASSETS + 'tile_jelly_v7.png'),
+    'wood': PIXI.Texture.from(CORE_ASSETS + 'tile_wood_v7.png'),
+    'metal': PIXI.Texture.from(CORE_ASSETS + 'tile_metal_v7.png'),
+    'biscuit': PIXI.Texture.from(CORE_ASSETS + 'tile_biscuit_v7.png')
 };
 
 function drawTileBg(bg: PIXI.Sprite, tileId: string) {
@@ -4697,9 +4702,7 @@ function checkLoadingComplete() {
 let assetsLoaded = false;
 function checkAllReady() {
     updateProgressBar();
-    if (assetsLoaded && !isUserDataLoaded) {
-        loadingSubText.text = '正在同步云端存档...';
-    } else if (assetsLoaded && isUserDataLoaded) {
+    if (assetsLoaded) {
         loadingSubText.text = '准备进入游戏...';
         const timeElapsed = Date.now() - loadingStartTime;
         const delay = Math.max(0, MIN_LOADING_TIME - timeElapsed);
