@@ -187,11 +187,19 @@ if (typeof wx !== 'undefined') {
         bgmAudio.volume = 0.5;
 
         // 监听微信前后台切换，控制音乐启停
+        let wasBgmPlaying = false;
         wx.onShow(() => {
-            if (bgmAudio && !bgmAudio.paused && playerData?.settings?.bgm) bgmAudio.play();
+            if (wasBgmPlaying && playerData?.settings?.bgm && (typeof gameContainer === 'undefined' || !gameContainer || !gameContainer.visible)) {
+                playBGM();
+            }
         });
         wx.onHide(() => {
-            if (bgmAudio) bgmAudio.pause();
+            if (bgmAudio && !bgmAudio.paused) {
+                wasBgmPlaying = true;
+                bgmAudio.pause();
+            } else {
+                wasBgmPlaying = false;
+            }
         });
     }
 
@@ -494,7 +502,7 @@ if (typeof wx !== 'undefined' && wx.createRewardedVideoAd) {
 
 const checkAndWatchAd = (onSuccess: () => void, onFail?: () => void) => {
     // 移除时间和次数限制，让玩家可以畅快看广告复活
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayString();
     if (playerData.adDate !== today) {
         playerData.adDate = today;
         playerData.adCount = 0;
@@ -553,6 +561,7 @@ const checkAndWatchAd = (onSuccess: () => void, onFail?: () => void) => {
     }
 };
 
+let lastUploadedScore = -1;
 const savePlayerData = (mode: 'main' | 'daily' = 'main', scoreValue?: number) => {
     playerData.lastUpdated = Date.now();
     try {
@@ -571,7 +580,8 @@ const savePlayerData = (mode: 'main' | 'daily' = 'main', scoreValue?: number) =>
                 KVDataList: [{ key: `daily_score_${getTodayString()}`, value: scoreValue.toString() }],
                 fail: (err: any) => console.warn('[setUserCloudStorage] 上报每日擂台失败:', err)
             });
-        } else {
+        } else if (playerData.level !== lastUploadedScore) {
+            lastUploadedScore = playerData.level;
             wx.setUserCloudStorage({
                 KVDataList: [{ key: 'score', value: playerData.level.toString() }],
                 fail: (err: any) => console.warn('[setUserCloudStorage] 上报主线关卡失败:', err)
@@ -628,6 +638,9 @@ function loadThemeAssets() {
     loadSet('sprite_space.png', 'sprite_space_2.png', spaceTextures);
     loadSet('sprite_sushi.png', 'sprite_sushi_2.png', sushiTextures);
     loadSet('sprite_gems.png', 'sprite_gems_2.png', gemsTextures);
+    if (typeof refreshAllGameTiles === 'function') {
+        refreshAllGameTiles();
+    }
 }
 const SHOP_ITEMS = {
     tiles: [
@@ -699,6 +712,11 @@ function loadMediaAssets() {
     themeTextures[4] = PIXI.Texture.from(MEDIA_ASSETS + 'game_board_bg_snow.png');
     if (bgmAudio) {
         bgmAudio.src = MEDIA_ASSETS + 'audio/bgm_new.mp3';
+    }
+    if (typeof updateGlobalBackground === 'function') {
+        const isGame = typeof gameContainer !== 'undefined' && gameContainer && gameContainer.visible;
+        const lvl = typeof currentLevel !== 'undefined' ? currentLevel : (playerData?.level || 1);
+        updateGlobalBackground(isGame, lvl);
     }
 }
 const bgSprite = new PIXI.Sprite(homeBgTexture);
@@ -3033,7 +3051,7 @@ function renderShopScreen() {
                         }
                     });
                 } else if (item.isShare) {
-                    const todayStr = new Date().toISOString().split('T')[0];
+                    const todayStr = getTodayString();
                     if (playerData.shareDate !== todayStr) {
                         playerData.shareDate = todayStr;
                         playerData.shareCount = 0;
@@ -4775,6 +4793,17 @@ uniqueBases.forEach(base => {
         base.once('error', checkLoadingComplete);
     }
 });
+
+// 兜底保护：即使极端网络或切后台导致分包/材质回调异常中断，4秒后强制唤醒游戏，保障秒开体验
+setTimeout(() => {
+    if (!isGameInitialized) {
+        console.warn('[Loading] 触发加载保护超时，强制进入游戏');
+        assetsLoaded = true;
+        subThemeLoaded = true;
+        subMediaLoaded = true;
+        checkAllReady();
+    }
+}, 4000);
 
 // 异步加载分包资源，并在就绪后注入对应材质
 if (typeof wx !== 'undefined' && wx.loadSubpackage) {

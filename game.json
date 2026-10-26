@@ -18,10 +18,5 @@
       "name": "subMediaAssets",
       "root": "subMediaAssets/"
     }
-  ],
-  "preloadRule": {
-    "game": {
-      "packages": ["subThemeAssets", "subMediaAssets"]
-    }
-  }
+  ]
 }
