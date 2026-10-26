@@ -790,57 +790,26 @@ if (typeof wx !== 'undefined' && wx.getOpenDataContext) {
 const rankTopY = sysInfo.safeArea ? Math.max(sysInfo.safeArea.top + 50, 90) : 90;
 
 // 排行榜控制状态
-let currentRankScope: 'friend' | 'global' = 'friend';
 let currentRankMode: 'main' | 'daily' = 'main';
 
 const rankTabsContainer = new PIXI.Container();
 rankTabsContainer.position.set(screenWidth / 2, rankTopY);
 rankTabsContainer.interactive = true; // 拦截点击
 
-// === 第一层：范围选择 (微信好友 vs 全服玩家) ===
-const scopeSegmentContainer = new PIXI.Container();
-scopeSegmentContainer.position.set(0, 0);
-
-const scopeBg = new PIXI.Graphics();
-scopeBg.beginFill(0x000000, 0.4);
-scopeBg.drawRoundedRect(-130, -20, 260, 40, 20);
-scopeBg.endFill();
-
-const scopeSlider = new PIXI.Graphics();
-scopeSegmentContainer.addChild(scopeBg, scopeSlider);
-
-const scopeFriendTab = new PIXI.Container();
-scopeFriendTab.position.set(-65, 0);
-const scopeFriendText = new PIXI.Text('👥 微信好友', { fontFamily: '"PingFang SC"', fontSize: 16, fill: '#FFFFFF', fontWeight: 'bold' });
-scopeFriendText.anchor.set(0.5);
-scopeFriendTab.addChild(scopeFriendText);
-scopeFriendTab.interactive = true;
-scopeFriendTab.buttonMode = true;
-
-const scopeGlobalTab = new PIXI.Container();
-scopeGlobalTab.position.set(65, 0);
-const scopeGlobalText = new PIXI.Text('🌍 全服玩家', { fontFamily: '"PingFang SC"', fontSize: 16, fill: '#FFFFFF', fontWeight: 'bold' });
-scopeGlobalText.anchor.set(0.5);
-scopeGlobalTab.addChild(scopeGlobalText);
-scopeGlobalTab.interactive = true;
-scopeGlobalTab.buttonMode = true;
-
-scopeSegmentContainer.addChild(scopeFriendTab, scopeGlobalTab);
-
-// === 第二层：模式选择 (主线闯关 vs 每日擂台) ===
+// 模式选择 (主线闯关 vs 每日擂台)
 const modeSegmentContainer = new PIXI.Container();
-modeSegmentContainer.position.set(0, 50);
+modeSegmentContainer.position.set(0, 10);
 
 const modeBg = new PIXI.Graphics();
 modeBg.beginFill(0x000000, 0.4);
-modeBg.drawRoundedRect(-100, -16, 200, 32, 16);
+modeBg.drawRoundedRect(-110, -18, 220, 36, 18);
 modeBg.endFill();
 
 const modeSlider = new PIXI.Graphics();
 modeSegmentContainer.addChild(modeBg, modeSlider);
 
 const modeMainTab = new PIXI.Container();
-modeMainTab.position.set(-50, 0);
+modeMainTab.position.set(-55, 0);
 const modeMainText = new PIXI.Text('🌟 主线闯关', { fontFamily: '"PingFang SC"', fontSize: 14, fill: '#FFFFFF', fontWeight: 'bold' });
 modeMainText.anchor.set(0.5);
 modeMainTab.addChild(modeMainText);
@@ -848,7 +817,7 @@ modeMainTab.interactive = true;
 modeMainTab.buttonMode = true;
 
 const modeDailyTab = new PIXI.Container();
-modeDailyTab.position.set(50, 0);
+modeDailyTab.position.set(55, 0);
 const modeDailyText = new PIXI.Text('🔥 每日擂台', { fontFamily: '"PingFang SC"', fontSize: 14, fill: '#FFFFFF', fontWeight: 'bold' });
 modeDailyText.anchor.set(0.5);
 modeDailyTab.addChild(modeDailyText);
@@ -856,12 +825,10 @@ modeDailyTab.interactive = true;
 modeDailyTab.buttonMode = true;
 
 modeSegmentContainer.addChild(modeMainTab, modeDailyTab);
-
-rankTabsContainer.addChild(scopeSegmentContainer, modeSegmentContainer);
+rankTabsContainer.addChild(modeSegmentContainer);
 rankContainer.addChild(rankTabsContainer);
 
 let sharedSpriteRef: PIXI.Sprite | null = null;
-let hasPromptedNickname = false;
 rankContainer.children.forEach(c => {
     if (c instanceof PIXI.Sprite && c.texture && c.texture.baseTexture) {
         sharedSpriteRef = c;
@@ -869,98 +836,35 @@ rankContainer.children.forEach(c => {
 });
 
 const updateRankUI = () => {
-    // 更新第一层滑块
-    scopeSlider.clear();
-    if (currentRankScope === 'friend') {
-        scopeSlider.beginFill(0x3B82F6, 0.9);
-        scopeSlider.drawRoundedRect(-126, -16, 126, 32, 16);
-    } else {
-        scopeSlider.beginFill(0x10B981, 0.9);
-        scopeSlider.drawRoundedRect(0, -16, 126, 32, 16);
-    }
-    scopeSlider.endFill();
-
-    // 更新第二层滑块
+    // 更新模式滑块
     modeSlider.clear();
     if (currentRankMode === 'main') {
         modeSlider.beginFill(0xF59E0B, 0.9);
-        modeSlider.drawRoundedRect(-96, -12, 96, 24, 12);
+        modeSlider.drawRoundedRect(-106, -14, 106, 28, 14);
     } else {
         modeSlider.beginFill(0x8B5CF6, 0.9);
-        modeSlider.drawRoundedRect(0, -12, 96, 24, 12);
+        modeSlider.drawRoundedRect(0, -14, 106, 28, 14);
     }
     modeSlider.endFill();
 
-    if (currentRankScope === 'global') {
-        if (sharedSpriteRef) sharedSpriteRef.visible = false;
-        globalRankListContainer.visible = true;
+    if (sharedSpriteRef) sharedSpriteRef.visible = true;
 
-        if (currentRankMode === 'daily') {
+    if (typeof wx !== 'undefined' && typeof wx.getOpenDataContext === 'function') {
+        if (currentRankMode === 'main') {
+            dateSelectorContainer.visible = false;
+            wx.getOpenDataContext().postMessage({
+                type: 'showLeaderboard',
+                scoreKey: 'score',
+                formatType: 'level',
+                title: '🏆 微信好友 · 主线榜'
+            });
+        } else {
             dateSelectorContainer.visible = true;
             dailyRankOffset = 0;
             updateDateSelector();
-        } else {
-            dateSelectorContainer.visible = false;
-            fetchAndRenderGlobalRank('main');
-        }
-
-        if (!hasPromptedNickname) {
-            let nickname = '';
-            let isAutoGenerated = false;
-            try {
-                nickname = wx.getStorageSync('playerNickname');
-                isAutoGenerated = wx.getStorageSync('isNicknameAutoGenerated') === true;
-            } catch (e) { }
-            if (!nickname || nickname.startsWith('玩家_') || isAutoGenerated) {
-                hasPromptedNickname = true;
-                wx.showModal({
-                    title: '初次见面 👋',
-                    content: '',
-                    editable: true,
-                    placeholderText: '起个响亮的名字...',
-                    success: (res) => {
-                        if (res.confirm && res.content) {
-                            const newName = res.content.substring(0, 12);
-                            wx.setStorageSync('playerNickname', newName);
-                            wx.setStorageSync('isNicknameAutoGenerated', false);
-                            savePlayerData(); // 保存并上报
-                            setTimeout(() => {
-                                if (currentRankMode === 'main') {
-                                    fetchAndRenderGlobalRank('main');
-                                } else {
-                                    updateDateSelector();
-                                }
-                            }, 500);
-                        }
-                    }
-                });
-            }
-        }
-    } else {
-        if (sharedSpriteRef) sharedSpriteRef.visible = true;
-        globalRankListContainer.visible = false;
-        if (typeof wx !== 'undefined' && typeof wx.getOpenDataContext === 'function') {
-            if (currentRankMode === 'main') {
-                dateSelectorContainer.visible = false;
-                wx.getOpenDataContext().postMessage({
-                    type: 'showLeaderboard',
-                    scoreKey: 'score',
-                    formatType: 'level',
-                    title: '🏆 微信好友 · 主线榜'
-                });
-            } else {
-                dateSelectorContainer.visible = true;
-                dailyRankOffset = 0;
-                updateDateSelector();
-            }
         }
     }
 };
-
-scopeFriendTab.on('pointerdown', () => { currentRankScope = 'friend'; updateRankUI(); });
-scopeFriendTab.on('touchstart', () => { currentRankScope = 'friend'; updateRankUI(); });
-scopeGlobalTab.on('pointerdown', () => { currentRankScope = 'global'; updateRankUI(); });
-scopeGlobalTab.on('touchstart', () => { currentRankScope = 'global'; updateRankUI(); });
 
 modeMainTab.on('pointerdown', () => { currentRankMode = 'main'; updateRankUI(); });
 modeMainTab.on('touchstart', () => { currentRankMode = 'main'; updateRankUI(); });
@@ -1075,17 +979,13 @@ const updateDateSelector = () => {
     nextBtn.alpha = dailyRankOffset >= 0 ? 0.3 : 1.0;
     prevBtn.alpha = dailyRankOffset <= -29 ? 0.3 : 1.0;
 
-    if (currentRankScope === 'global') {
-        fetchAndRenderGlobalRank(info.key.replace('daily_score_', 'daily_'));
-    } else {
-        if (typeof wx !== 'undefined' && typeof wx.getOpenDataContext === 'function') {
-            wx.getOpenDataContext().postMessage({
-                type: 'showLeaderboard',
-                scoreKey: info.key,
-                formatType: 'time',
-                title: `🏆 ${info.label}排行榜` // 动态更新标题
-            });
-        }
+    if (typeof wx !== 'undefined' && typeof wx.getOpenDataContext === 'function') {
+        wx.getOpenDataContext().postMessage({
+            type: 'showLeaderboard',
+            scoreKey: info.key,
+            formatType: 'time',
+            title: `🏆 好友 · ${info.label}排行榜`
+        });
     }
 };
 
@@ -1122,190 +1022,10 @@ closeRankBtn.on('pointerdown', closeRank);
 closeRankBtn.on('touchstart', closeRank);
 rankContainer.addChild(closeRankBtn);
 
-// 移除原来的全服排行榜独立弹窗逻辑，将其融入现有的排行榜中
-const globalRankListContainer = new PIXI.Container();
-globalRankListContainer.position.set(screenWidth * 0.1, rankTopY + 110);
-globalRankListContainer.visible = false; // 初始隐藏
-
-const listAreaHeight = Math.max(100, (screenHeight * 0.85) - (rankTopY + 110));
-
-// 添加透明可交互背景拦截点击，防止穿透到 rankOverlay，并支持拖拽滑动
-const globalRankBg = new PIXI.Graphics();
-globalRankBg.beginFill(0x000000, 0.001); // 极低透明度，肉眼不可见
-globalRankBg.drawRect(0, 0, screenWidth * 0.8, listAreaHeight);
-globalRankBg.endFill();
-globalRankBg.interactive = true;
-globalRankListContainer.addChild(globalRankBg);
-
-// 添加滑动区域遮罩
-const globalRankMask = new PIXI.Graphics();
-globalRankMask.beginFill(0xFFFFFF);
-globalRankMask.drawRect(0, 0, screenWidth * 0.8, listAreaHeight);
-globalRankMask.endFill();
-globalRankListContainer.addChild(globalRankMask);
-globalRankListContainer.mask = globalRankMask;
-
-// 内容容器
-const globalRankScrollContent = new PIXI.Container();
-globalRankListContainer.addChild(globalRankScrollContent);
-
-// 强制设置容器交互和 hitArea，保证绝对能拦截点击，不会穿透到 rankOverlay
-globalRankListContainer.interactive = true;
-globalRankListContainer.hitArea = new PIXI.Rectangle(0, 0, screenWidth * 0.8, listAreaHeight);
-
-// 拖拽滑动逻辑
-let grDragging = false;
-let grLastY = 0;
-
-globalRankListContainer.on('pointerdown', (e: any) => {
-    grDragging = true;
-    grLastY = e.data.global.y;
-    if (e.stopPropagation) e.stopPropagation();
-});
-
-// 绑定到全局 app.stage，防止滑动过快脱离区域导致事件丢失
-app.stage.on('pointermove', (e: any) => {
-    if (grDragging && globalRankListContainer.visible) {
-        let currentY = e.data.global.y;
-        let deltaY = currentY - grLastY;
-
-        let contentHeight = 0;
-        if (globalRankScrollContent.children.length > 0) {
-            const lastChild = globalRankScrollContent.children[globalRankScrollContent.children.length - 1];
-            contentHeight = lastChild.y + 45; // 45 是行高
-        }
-        let maxScrollY = Math.max(0, contentHeight - listAreaHeight);
-
-        // 越界时增加阻力
-        if (globalRankScrollContent.y > 0 || globalRankScrollContent.y < -maxScrollY) {
-            deltaY *= 0.3;
-        }
-
-        globalRankScrollContent.y += deltaY;
-        grLastY = currentY;
-    }
-});
-
-const endDrag = () => {
-    if (!grDragging) return;
-    grDragging = false;
-
-    let contentHeight = 0;
-    if (globalRankScrollContent.children.length > 0) {
-        const lastChild = globalRankScrollContent.children[globalRankScrollContent.children.length - 1];
-        contentHeight = lastChild.y + 45;
-    }
-    let maxScrollY = Math.max(0, contentHeight - listAreaHeight);
-    let targetY = globalRankScrollContent.y;
-    if (targetY > 0) targetY = 0;
-    if (targetY < -maxScrollY) targetY = -maxScrollY;
-
-    const bounce = () => {
-        if (grDragging) return;
-        const diff = targetY - globalRankScrollContent.y;
-        if (Math.abs(diff) > 0.5) {
-            globalRankScrollContent.y += diff * 0.2;
-            requestAnimationFrame(bounce);
-        } else {
-            globalRankScrollContent.y = targetY;
-        }
-    };
-    bounce();
-};
-
-app.stage.on('pointerup', endDrag);
-app.stage.on('pointerupoutside', endDrag);
-
-rankContainer.addChild(globalRankListContainer);
 // 修复层级关系：将需要始终在顶层的UI重新添加到最前面（PixiJS中后添加的在最上层）
 rankContainer.addChild(dateSelectorContainer);
 rankContainer.addChild(closeRankBtn);
 rankContainer.addChild(datePickerContainer);
-
-function fetchAndRenderGlobalRank(mode: string) {
-    globalRankScrollContent.removeChildren();
-    globalRankScrollContent.y = 0; // 重置滚动
-    const loadingText = new PIXI.Text('加载中...', { fill: '#FFFFFF', fontSize: 16 });
-    globalRankScrollContent.addChild(loadingText);
-
-    if (typeof wx !== 'undefined' && wx.cloud) {
-        wx.cloud.callContainer({
-            config: { env: 'prod-d5gnecgcl8574e82a' },
-            path: `/api/leaderboard/top?mode=${mode}&t=${Date.now()}`,
-            header: { 'X-WX-SERVICE': 'golang-backend' },
-            method: 'GET',
-            success: (res: any) => {
-                globalRankScrollContent.removeChildren();
-                if (res.statusCode === 200 && Array.isArray(res.data)) {
-                    const EMOJIS = ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐔'];
-                    const getAvatarForName = (name: string) => {
-                        let hash = 0;
-                        for (let i = 0; i < name.length; i++) {
-                            hash = name.charCodeAt(i) + ((hash << 5) - hash);
-                        }
-                        return EMOJIS[Math.abs(hash) % EMOJIS.length];
-                    };
-
-                    res.data.forEach((player: any, index: number) => {
-                        const row = new PIXI.Container();
-                        const startY = mode.startsWith('daily') ? 40 : 0;
-                        row.y = index * 45 + startY;
-
-                        const rowBg = new PIXI.Graphics();
-                        rowBg.beginFill(index % 2 === 0 ? 0x374151 : 0x1F2937, 0.8);
-                        rowBg.drawRoundedRect(0, 0, screenWidth * 0.8, 40, 10);
-                        rowBg.endFill();
-                        row.addChild(rowBg);
-
-                        const rankText = new PIXI.Text(`${index + 1}`, { fill: index < 3 ? '#FCD34D' : '#9CA3AF', fontSize: 18, fontWeight: 'bold' });
-                        rankText.anchor.set(0.5);
-                        rankText.position.set(20, 20);
-
-                        const avatar = getAvatarForName(player.nickname || '匿名玩家');
-                        const avatarText = new PIXI.Text(avatar, { fontSize: 22 });
-                        avatarText.anchor.set(0.5);
-                        avatarText.position.set(60, 20);
-
-                        let displayNickname = player.nickname || '匿名玩家';
-                        if (displayNickname.length > 8) {
-                            displayNickname = displayNickname.substring(0, 8) + '...';
-                        }
-
-                        const nameText = new PIXI.Text(displayNickname, { fill: '#FFFFFF', fontSize: 16 });
-                        nameText.anchor.set(0, 0.5);
-                        nameText.position.set(85, 20);
-
-                        let scoreDisplay = `${player.score} 关`;
-                        if (mode.startsWith('daily')) {
-                            let totalSeconds = player.score;
-                            let min = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
-                            let sec = (totalSeconds % 60).toString().padStart(2, '0');
-                            scoreDisplay = `${min}:${sec}`;
-                        }
-                        const scoreText = new PIXI.Text(scoreDisplay, { fill: mode === 'daily' ? '#F59E0B' : '#10B981', fontSize: 16, fontWeight: 'bold' });
-                        scoreText.anchor.set(1, 0.5);
-                        scoreText.position.set(screenWidth * 0.8 - 15, 20);
-
-                        row.addChild(rankText, avatarText, nameText, scoreText);
-                        globalRankScrollContent.addChild(row);
-                    });
-                } else {
-                    const errText = new PIXI.Text('加载失败', { fill: '#EF4444', fontSize: 16 });
-                    globalRankScrollContent.addChild(errText);
-                }
-            },
-            fail: () => {
-                globalRankScrollContent.removeChildren();
-                const errText = new PIXI.Text('网络错误', { fill: '#EF4444', fontSize: 16 });
-                globalRankScrollContent.addChild(errText);
-            }
-        });
-    } else {
-        globalRankScrollContent.removeChildren();
-        const errText = new PIXI.Text('全服排行仅在微信环境可用', { fill: '#EF4444', fontSize: 16 });
-        globalRankScrollContent.addChild(errText);
-    }
-}
 
 app.stage.addChild(homeContainer);
 app.stage.addChild(gameContainer);
@@ -2515,14 +2235,8 @@ function initHomeScreen() {
             const showRank = () => {
                 homeContainer.visible = false;
                 rankContainer.visible = true;
-                if (typeof wx !== 'undefined' && typeof wx.getOpenDataContext === 'function') {
-                    currentRankScope = 'friend';
-                    currentRankMode = 'main';
-                    updateRankUI(); // 默认切换到主线
-                } else {
-                    currentRankScope = 'global';
-                    updateRankUI(); // 若没有开放数据域环境，默认显示全服
-                }
+                currentRankMode = 'main';
+                updateRankUI(); // 默认切换到主线好友榜
             };
             btn.on('pointerdown', showRank);
             btn.on('touchstart', showRank);
