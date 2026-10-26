@@ -89,6 +89,10 @@
                 "type": "folder"
             },
             {
+                "value": "creative_apply",
+                "type": "folder"
+            },
+            {
                 "value": ".py",
                 "type": "suffix"
             },

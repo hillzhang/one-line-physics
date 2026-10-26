@@ -12,8 +12,9 @@ try {
 } catch (e) {
     console.error('[PIXI] Failed to install unsafe-eval patch:', e);
 }
-const CORE_ASSETS = 'subCoreAssets/';
+const CORE_ASSETS = 'coreAssets/';
 const THEME_ASSETS = 'subThemeAssets/';
+const MEDIA_ASSETS = 'subMediaAssets/';
 import { LevelGenerator, TileData } from './core/LevelGenerator';
 import { loadingArtBase64 } from './loadingArtBase64';
 
@@ -180,25 +181,8 @@ let clearAudioBuffer: any = null;
 let clickAudioBuffer: any = null;
 
 if (typeof wx !== 'undefined') {
-    // 确保分包安全就绪
-    if (wx.loadSubpackage) {
-        wx.loadSubpackage({
-            name: 'subCoreAssets',
-            success: () => console.log('[Subpackage] subCoreAssets 就绪'),
-            fail: (err) => console.error('[Subpackage] subCoreAssets 加载失败:', err),
-            complete: () => {}
-        });
-        wx.loadSubpackage({
-            name: 'subThemeAssets',
-            success: () => console.log('[Subpackage] subThemeAssets 就绪'),
-            fail: (err) => console.error('[Subpackage] subThemeAssets 加载失败:', err),
-            complete: () => {}
-        });
-    }
-
     if (wx.createInnerAudioContext) {
         bgmAudio = wx.createInnerAudioContext();
-        bgmAudio.src = CORE_ASSETS + 'audio/bgm_new.mp3';
         bgmAudio.loop = true;
         bgmAudio.volume = 0.5;
 
@@ -544,52 +528,8 @@ const savePlayerData = (mode: 'main' | 'daily' = 'main', scoreValue?: number) =>
 
 const fruitBase = PIXI.BaseTexture.from(CORE_ASSETS + 'sprite_fruits.png');
 fruitBase.setSize(512, 512);
-const catBase = PIXI.BaseTexture.from(CORE_ASSETS + 'sprite_cats.png');
-catBase.setSize(512, 512);
-const dessertBase = PIXI.BaseTexture.from(CORE_ASSETS + 'sprite_desserts.png');
-dessertBase.setSize(512, 512);
-
 const fruitBase2 = PIXI.BaseTexture.from(CORE_ASSETS + 'sprite_fruits_2.png');
 fruitBase2.setSize(512, 512);
-const catBase2 = PIXI.BaseTexture.from(CORE_ASSETS + 'sprite_cats_2.png');
-catBase2.setSize(512, 512);
-const dessertBase2 = PIXI.BaseTexture.from(CORE_ASSETS + 'sprite_desserts_2.png');
-dessertBase2.setSize(512, 512);
-
-const oceanBase = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_ocean.png');
-oceanBase.setSize(512, 512);
-const oceanBase2 = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_ocean_2.png');
-oceanBase2.setSize(512, 512);
-
-const carBase = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_cars.png');
-carBase.setSize(512, 512);
-const carBase2 = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_cars_2.png');
-carBase2.setSize(512, 512);
-
-const animalBase = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_animals.png');
-animalBase.setSize(512, 512);
-const animalBase2 = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_animals_2.png');
-animalBase2.setSize(512, 512);
-
-const succulentBase = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_succulents.png');
-succulentBase.setSize(512, 512);
-const succulentBase2 = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_succulents_2.png');
-succulentBase2.setSize(512, 512);
-
-const spaceBase = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_space.png');
-spaceBase.setSize(512, 512);
-const spaceBase2 = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_space_2.png');
-spaceBase2.setSize(512, 512);
-
-const sushiBase = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_sushi.png');
-sushiBase.setSize(512, 512);
-const sushiBase2 = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_sushi_2.png');
-sushiBase2.setSize(512, 512);
-
-const gemsBase = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_gems.png');
-gemsBase.setSize(512, 512);
-const gemsBase2 = PIXI.BaseTexture.from(THEME_ASSETS + 'sprite_gems_2.png');
-gemsBase2.setSize(512, 512);
 
 function extractGridTextures(baseTex: PIXI.BaseTexture): PIXI.Texture[] {
     const textures: PIXI.Texture[] = [];
@@ -606,15 +546,35 @@ function extractGridTextures(baseTex: PIXI.BaseTexture): PIXI.Texture[] {
 }
 
 const fruitTextures = [...extractGridTextures(fruitBase), ...extractGridTextures(fruitBase2)];
-const catTextures = [...extractGridTextures(catBase), ...extractGridTextures(catBase2)];
-const dessertTextures = [...extractGridTextures(dessertBase), ...extractGridTextures(dessertBase2)];
-const oceanTextures = [...extractGridTextures(oceanBase), ...extractGridTextures(oceanBase2)];
-const carTextures = [...extractGridTextures(carBase), ...extractGridTextures(carBase2)];
-const animalTextures = [...extractGridTextures(animalBase), ...extractGridTextures(animalBase2)];
-const succulentTextures = [...extractGridTextures(succulentBase), ...extractGridTextures(succulentBase2)];
-const spaceTextures = [...extractGridTextures(spaceBase), ...extractGridTextures(spaceBase2)];
-const sushiTextures = [...extractGridTextures(sushiBase), ...extractGridTextures(sushiBase2)];
-const gemsTextures = [...extractGridTextures(gemsBase), ...extractGridTextures(gemsBase2)];
+const catTextures: PIXI.Texture[] = [];
+const dessertTextures: PIXI.Texture[] = [];
+const oceanTextures: PIXI.Texture[] = [];
+const carTextures: PIXI.Texture[] = [];
+const animalTextures: PIXI.Texture[] = [];
+const succulentTextures: PIXI.Texture[] = [];
+const spaceTextures: PIXI.Texture[] = [];
+const sushiTextures: PIXI.Texture[] = [];
+const gemsTextures: PIXI.Texture[] = [];
+
+function loadThemeAssets() {
+    function loadSet(path1: string, path2: string, targetArr: PIXI.Texture[]) {
+        const b1 = PIXI.BaseTexture.from(THEME_ASSETS + path1);
+        b1.setSize(512, 512);
+        const b2 = PIXI.BaseTexture.from(THEME_ASSETS + path2);
+        b2.setSize(512, 512);
+        targetArr.length = 0;
+        targetArr.push(...extractGridTextures(b1), ...extractGridTextures(b2));
+    }
+    loadSet('sprite_cats.png', 'sprite_cats_2.png', catTextures);
+    loadSet('sprite_desserts.png', 'sprite_desserts_2.png', dessertTextures);
+    loadSet('sprite_ocean.png', 'sprite_ocean_2.png', oceanTextures);
+    loadSet('sprite_cars.png', 'sprite_cars_2.png', carTextures);
+    loadSet('sprite_animals.png', 'sprite_animals_2.png', animalTextures);
+    loadSet('sprite_succulents.png', 'sprite_succulents_2.png', succulentTextures);
+    loadSet('sprite_space.png', 'sprite_space_2.png', spaceTextures);
+    loadSet('sprite_sushi.png', 'sprite_sushi_2.png', sushiTextures);
+    loadSet('sprite_gems.png', 'sprite_gems_2.png', gemsTextures);
+}
 const SHOP_ITEMS = {
     tiles: [
         { id: 'default', name: '经典奶白', price: 0, color: 0xFFFDF8, base: 0xD7CCC8 },
@@ -668,15 +628,25 @@ const SHOP_ITEMS = {
 
 // ================= 背景 =================
 const homeBgTexture = PIXI.Texture.from(CORE_ASSETS + 'bg.png');
-const themeTextures = [
-    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // 清新草地 (默认)
-    PIXI.Texture.from(THEME_ASSETS + 'game_board_bg_beach.png'),  // 阳光沙滩 (解锁)
-    PIXI.Texture.from(THEME_ASSETS + 'game_board_bg_autumn.png'), // 秋日森林 (解锁)
-    PIXI.Texture.from(THEME_ASSETS + 'game_board_bg_night.png'),  // 魔法星空 (解锁)
-    PIXI.Texture.from(THEME_ASSETS + 'game_board_bg_snow.png'),   // 凛冬雪山 (解锁)
-    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg_solid_green.png'), // 护眼静绿 (默认)
-    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg_solid_blue.png')   // 清爽浅蓝 (默认)
+const themeTextures: PIXI.Texture[] = [
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // 清新草地 (默认 - 主包)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // 阳光沙滩 (待分包填充)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // 秋日森林 (待分包填充)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // 魔法星空 (待分包填充)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // 凛冬雪山 (待分包填充)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg_solid_green.png'), // 护眼静绿 (默认 - 主包)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg_solid_blue.png')   // 清爽浅蓝 (默认 - 主包)
 ];
+
+function loadMediaAssets() {
+    themeTextures[1] = PIXI.Texture.from(MEDIA_ASSETS + 'game_board_bg_beach.png');
+    themeTextures[2] = PIXI.Texture.from(MEDIA_ASSETS + 'game_board_bg_autumn.png');
+    themeTextures[3] = PIXI.Texture.from(MEDIA_ASSETS + 'game_board_bg_night.png');
+    themeTextures[4] = PIXI.Texture.from(MEDIA_ASSETS + 'game_board_bg_snow.png');
+    if (bgmAudio) {
+        bgmAudio.src = MEDIA_ASSETS + 'audio/bgm_new.mp3';
+    }
+}
 const bgSprite = new PIXI.Sprite(homeBgTexture);
 const scale = Math.max(screenWidth / 1024, screenHeight / 1024);
 bgSprite.scale.set(scale);
@@ -2559,9 +2529,10 @@ function createShopCard(item: any, category: string, isUnlocked: boolean, isEqui
             content.addChild(tilePreview);
         } else if (category === 'emojis') {
             const previewContainer = new PIXI.Container();
+            const texList = (item.textures && item.textures.length >= 9) ? item.textures : fruitTextures;
             // Show a 3x3 grid of the first 9 textures
             for (let i = 0; i < 9; i++) {
-                const s = new PIXI.Sprite(item.textures[i]);
+                const s = new PIXI.Sprite(texList[i]);
                 s.anchor.set(0.5);
                 s.width = 40; s.height = 40; // 调整为合适大小
                 s.x = (i % 3) * 50 - 50; // 加大间距 (50px 间距，图标 40px，中间留 10px 缝隙)
@@ -3616,7 +3587,8 @@ function refreshAllGameTiles() {
         if (!tile.tileData.isBlind) {
             const patternNode = tile.getChildByName('patternNode') as PIXI.Sprite;
             if (patternNode && patternNode instanceof PIXI.Sprite) {
-                patternNode.texture = equippedEmoji.textures[tile.tileType % equippedEmoji.textures.length];
+                const texList = (equippedEmoji.textures && equippedEmoji.textures.length > 0) ? equippedEmoji.textures : fruitTextures;
+                patternNode.texture = texList[tile.tileType % texList.length];
             }
         }
     });
@@ -3651,7 +3623,8 @@ function createTileGraphics(data: TileData, themeOverride?: any): GameTile {
             align: 'center'
         }));
     } else {
-        const tex = equippedEmoji.textures[data.type % equippedEmoji.textures.length];
+        const texList = (equippedEmoji.textures && equippedEmoji.textures.length > 0) ? equippedEmoji.textures : fruitTextures;
+        const tex = texList[data.type % texList.length];
         patternNode = new PIXI.Sprite(tex);
 
         // 根据背景白色区域的大小，等比例自适应缩放（保持水果不规则的原始宽高比）
@@ -3832,7 +3805,8 @@ function onTileClicked(tile: GameTile) {
             insertIndex = tile.getChildIndex(patternNode);
             tile.removeChild(patternNode);
         }
-        const tex = equippedEmoji.textures[tile.tileData.type % equippedEmoji.textures.length];
+        const texList = (equippedEmoji.textures && equippedEmoji.textures.length > 0) ? equippedEmoji.textures : fruitTextures;
+        const tex = texList[tile.tileData.type % texList.length];
         const newPattern = new PIXI.Sprite(tex);
         newPattern.name = 'patternNode';
         newPattern.anchor.set(0.5);
@@ -4504,7 +4478,8 @@ function performShuffle() {
         t.tileData.type = types[idx]; // 必须同步更新 tileData 里的 type，否则盲盒翻开时会显示错误的图案
         if (t.tileData.isBlind) return;
         const equippedEmoji = SHOP_ITEMS.emojis.find((e: any) => e.id === playerData.equipped.emoji) || SHOP_ITEMS.emojis[0];
-        const tex = equippedEmoji.textures[t.tileType % equippedEmoji.textures.length];
+        const texList = (equippedEmoji.textures && equippedEmoji.textures.length > 0) ? equippedEmoji.textures : fruitTextures;
+        const tex = texList[t.tileType % texList.length];
         const patternNode = t.getChildByName('patternNode') as PIXI.Sprite;
         if (patternNode && patternNode instanceof PIXI.Sprite) {
             patternNode.texture = tex;
@@ -4651,26 +4626,25 @@ loadingContainer.addChild(advisoryText);
 const basesToLoad = [
     loadingArtTexture.baseTexture,
     homeBgTexture.baseTexture,
-    ...themeTextures.map(t => t.baseTexture),
+    themeTextures[0].baseTexture,
+    themeTextures[5].baseTexture,
+    themeTextures[6].baseTexture,
     ...Object.values(tileSkinTextures).map(t => t.baseTexture),
-    fruitBase, catBase, dessertBase,
-    fruitBase2, catBase2, dessertBase2,
-    oceanBase, oceanBase2,
-    carBase, carBase2,
-    animalBase, animalBase2,
-    succulentBase, succulentBase2,
-    spaceBase, spaceBase2,
-    sushiBase, sushiBase2,
-    gemsBase, gemsBase2
+    fruitBase,
+    fruitBase2
 ];
 
 const uniqueBases = Array.from(new Set(basesToLoad));
+// 总加载项 = 主包核心素材项 + 2 个扩展分包 (subThemeAssets, subMediaAssets)
+const totalLoadingSteps = uniqueBases.length + 2;
 let loadedCount = 0;
+let subThemeLoaded = false;
+let subMediaLoaded = false;
 const MIN_LOADING_TIME = 0; // No artificial delay
 const loadingStartTime = Date.now();
 
 function updateProgressBar() {
-    let assetsProgress = loadedCount / uniqueBases.length;
+    let assetsProgress = loadedCount / totalLoadingSteps;
     let dataProgress = isUserDataLoaded ? 1.0 : 0.0;
     const progressRatio = (assetsProgress * 0.9) + (dataProgress * 0.1);
 
@@ -4693,7 +4667,7 @@ function checkLoadingComplete() {
     loadedCount++;
     updateProgressBar();
 
-    if (loadedCount === uniqueBases.length) {
+    if (loadedCount >= totalLoadingSteps) {
         assetsLoaded = true;
         if (typeof checkAllReady === 'function') checkAllReady();
     }
@@ -4702,7 +4676,7 @@ function checkLoadingComplete() {
 let assetsLoaded = false;
 function checkAllReady() {
     updateProgressBar();
-    if (assetsLoaded) {
+    if (assetsLoaded && subThemeLoaded && subMediaLoaded) {
         loadingSubText.text = '准备进入游戏...';
         const timeElapsed = Date.now() - loadingStartTime;
         const delay = Math.max(0, MIN_LOADING_TIME - timeElapsed);
@@ -4738,3 +4712,45 @@ uniqueBases.forEach(base => {
         base.once('error', checkLoadingComplete);
     }
 });
+
+// 异步加载分包资源，并在就绪后注入对应材质
+if (typeof wx !== 'undefined' && wx.loadSubpackage) {
+    wx.loadSubpackage({
+        name: 'subThemeAssets',
+        success: () => {
+            console.log('[Subpackage] subThemeAssets 就绪');
+            loadThemeAssets();
+            subThemeLoaded = true;
+            checkLoadingComplete();
+        },
+        fail: (err: any) => {
+            console.error('[Subpackage] subThemeAssets 加载失败:', err);
+            subThemeLoaded = true;
+            checkLoadingComplete();
+        },
+        complete: () => {}
+    });
+
+    wx.loadSubpackage({
+        name: 'subMediaAssets',
+        success: () => {
+            console.log('[Subpackage] subMediaAssets 就绪');
+            loadMediaAssets();
+            subMediaLoaded = true;
+            checkLoadingComplete();
+        },
+        fail: (err: any) => {
+            console.error('[Subpackage] subMediaAssets 加载失败:', err);
+            subMediaLoaded = true;
+            checkLoadingComplete();
+        },
+        complete: () => {}
+    });
+} else {
+    loadThemeAssets();
+    loadMediaAssets();
+    subThemeLoaded = true;
+    subMediaLoaded = true;
+    checkLoadingComplete();
+    checkLoadingComplete();
+}

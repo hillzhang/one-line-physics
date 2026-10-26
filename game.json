@@ -11,17 +11,17 @@
   "__usePrivacyCheck__": true,
   "subpackages": [
     {
-      "name": "subCoreAssets",
-      "root": "subCoreAssets/"
-    },
-    {
       "name": "subThemeAssets",
       "root": "subThemeAssets/"
+    },
+    {
+      "name": "subMediaAssets",
+      "root": "subMediaAssets/"
     }
   ],
   "preloadRule": {
     "game": {
-      "packages": ["subCoreAssets", "subThemeAssets"]
+      "packages": ["subThemeAssets", "subMediaAssets"]
     }
   }
 }
