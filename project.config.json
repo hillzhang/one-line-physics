@@ -99,6 +99,14 @@
             {
                 "value": ".md",
                 "type": "suffix"
+            },
+            {
+                "value": ".cjs",
+                "type": "suffix"
+            },
+            {
+                "value": "package-lock.json",
+                "type": "file"
             }
         ],
         "include": []
