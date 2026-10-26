@@ -4727,7 +4727,9 @@ function checkLoadingComplete() {
 
     if (loadedCount >= totalLoadingSteps) {
         assetsLoaded = true;
-        if (typeof checkAllReady === 'function') checkAllReady();
+    }
+    if (typeof checkAllReady === 'function') {
+        checkAllReady();
     }
 }
 
