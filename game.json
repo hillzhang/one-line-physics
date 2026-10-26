@@ -8,5 +8,20 @@
     "downloadFile": 10000
   },
   "openDataContext": "openDataContext",
-  "__usePrivacyCheck__": true
+  "__usePrivacyCheck__": true,
+  "subpackages": [
+    {
+      "name": "subCoreAssets",
+      "root": "subCoreAssets/"
+    },
+    {
+      "name": "subThemeAssets",
+      "root": "subThemeAssets/"
+    }
+  ],
+  "preloadRule": {
+    "game": {
+      "packages": ["subCoreAssets", "subThemeAssets"]
+    }
+  }
 }

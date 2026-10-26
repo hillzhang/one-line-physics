@@ -73,6 +73,10 @@
                 "type": "folder"
             },
             {
+                "value": "scripts",
+                "type": "folder"
+            },
+            {
                 "value": "assets",
                 "type": "folder"
             },
@@ -86,10 +90,6 @@
             },
             {
                 "value": ".py",
-                "type": "suffix"
-            },
-            {
-                "value": ".png",
                 "type": "suffix"
             },
             {
