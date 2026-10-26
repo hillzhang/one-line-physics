@@ -334,9 +334,9 @@ interface PlayerData {
     unlockedItems: string[];
     lastUpdated: number;
 }
-let playerData: PlayerData = {
+const defaultPlayerData: PlayerData = {
     coins: 200, // 初始送一些金币
-    unlocked: { tiles: ['default'], emojis: ['default'], bgs: ['auto'], vfx: ['default'] },
+    unlocked: { tiles: ['default'], emojis: ['default'], bgs: ['auto', 'bg6', 'bg7'], vfx: ['default'] },
     equipped: { tile: 'default', emoji: 'default', bg: 'auto', vfx: 'default' },
     props: { undo: 3, extract: 2, shuffle: 2 },
     level: 1,
@@ -352,28 +352,78 @@ let playerData: PlayerData = {
     lastUpdated: 0
 };
 
+let playerData: PlayerData = JSON.parse(JSON.stringify(defaultPlayerData));
+
 try {
-    let saved;
+    let saved: any = null;
     if (typeof wx !== 'undefined') {
         saved = wx.getStorageSync('playerData');
     } else if (typeof localStorage !== 'undefined') {
         saved = localStorage.getItem('playerData');
     }
+
     if (saved) {
-        playerData = JSON.parse(saved);
-        if (!playerData.props) playerData.props = { undo: 3, extract: 3, shuffle: 3 };
-        if (!playerData.level) playerData.level = 1;
-        if (playerData.checkInDate === undefined) playerData.checkInDate = '';
-        if (playerData.checkInStreak === undefined) playerData.checkInStreak = 0;
-        if (!playerData.settings) playerData.settings = { bgm: true, sfx: true, vibration: true };
-        if (!playerData.unlockedItems) playerData.unlockedItems = [];
-        if (!playerData.gameClubDate) playerData.gameClubDate = '';
-        if (!playerData.dailyShareDate) playerData.dailyShareDate = '';
-        if (!playerData.lastUpdated) playerData.lastUpdated = 0;
-        if (!playerData.unlocked.bgs.includes('bg6')) playerData.unlocked.bgs.push('bg6');
-        if (!playerData.unlocked.bgs.includes('bg7')) playerData.unlocked.bgs.push('bg7');
+        let parsed: any = saved;
+        // 如果存储的是 JSON 字符串，则进行解析；若原生已是 Object，则直接使用
+        if (typeof saved === 'string') {
+            try {
+                parsed = JSON.parse(saved);
+            } catch (err) {
+                console.error('[Storage] JSON.parse playerData 异常:', err);
+                parsed = null;
+            }
+        }
+
+        if (parsed && typeof parsed === 'object') {
+            // 安全深度合并，防止老版本存档缺失字段导致崩溃或数据丢失
+            playerData = {
+                ...defaultPlayerData,
+                ...parsed,
+                coins: typeof parsed.coins === 'number' && !isNaN(parsed.coins) ? parsed.coins : defaultPlayerData.coins,
+                level: typeof parsed.level === 'number' && !isNaN(parsed.level) && parsed.level > 0 ? parsed.level : 1,
+                unlocked: {
+                    tiles: Array.isArray(parsed.unlocked?.tiles) ? parsed.unlocked.tiles : [...defaultPlayerData.unlocked.tiles],
+                    emojis: Array.isArray(parsed.unlocked?.emojis) ? parsed.unlocked.emojis : [...defaultPlayerData.unlocked.emojis],
+                    bgs: Array.isArray(parsed.unlocked?.bgs) ? parsed.unlocked.bgs : [...defaultPlayerData.unlocked.bgs],
+                    vfx: Array.isArray(parsed.unlocked?.vfx) ? parsed.unlocked.vfx : [...defaultPlayerData.unlocked.vfx]
+                },
+                equipped: {
+                    tile: parsed.equipped?.tile || defaultPlayerData.equipped.tile,
+                    emoji: parsed.equipped?.emoji || defaultPlayerData.equipped.emoji,
+                    bg: parsed.equipped?.bg || defaultPlayerData.equipped.bg,
+                    vfx: parsed.equipped?.vfx || defaultPlayerData.equipped.vfx
+                },
+                props: {
+                    undo: typeof parsed.props?.undo === 'number' ? parsed.props.undo : defaultPlayerData.props.undo,
+                    extract: typeof parsed.props?.extract === 'number' ? parsed.props.extract : defaultPlayerData.props.extract,
+                    shuffle: typeof parsed.props?.shuffle === 'number' ? parsed.props.shuffle : defaultPlayerData.props.shuffle
+                },
+                settings: {
+                    ...defaultPlayerData.settings,
+                    ...(parsed.settings || {})
+                },
+                unlockedItems: Array.isArray(parsed.unlockedItems) ? parsed.unlockedItems : []
+            };
+
+            // 兼容老版本 settings.dailyShareDate
+            if (!playerData.dailyShareDate && parsed.settings?.dailyShareDate) {
+                playerData.dailyShareDate = parsed.settings.dailyShareDate;
+            }
+
+            // 确保基础免费皮肤默认在已解锁列表中
+            if (!playerData.unlocked.bgs.includes('auto')) playerData.unlocked.bgs.push('auto');
+            if (!playerData.unlocked.bgs.includes('bg6')) playerData.unlocked.bgs.push('bg6');
+            if (!playerData.unlocked.bgs.includes('bg7')) playerData.unlocked.bgs.push('bg7');
+            if (!playerData.unlocked.tiles.includes('default')) playerData.unlocked.tiles.push('default');
+            if (!playerData.unlocked.emojis.includes('default')) playerData.unlocked.emojis.push('default');
+            if (!playerData.unlocked.vfx.includes('default')) playerData.unlocked.vfx.push('default');
+
+            console.log(`[Storage] 成功载入老玩家存档: Level ${playerData.level}, Coins ${playerData.coins}`);
+        }
     }
-} catch (e) { }
+} catch (e) {
+    console.error('[Storage] 读取玩家本地存档失败:', e);
+}
 
 let isUserDataLoaded = true;
 if (typeof wx !== 'undefined') {
@@ -509,18 +559,22 @@ const savePlayerData = (mode: 'main' | 'daily' = 'main', scoreValue?: number) =>
         const dataStr = JSON.stringify(playerData);
         if (typeof wx !== 'undefined') wx.setStorageSync('playerData', dataStr);
         else if (typeof localStorage !== 'undefined') localStorage.setItem('playerData', dataStr);
-    } catch (e) { }
+    } catch (e) {
+        console.error('[Storage] 本地保存 playerData 失败:', e);
+    }
     if (coinTextObj) coinTextObj.text = playerData.coins.toString();
 
     if (typeof wx !== 'undefined' && wx.setUserCloudStorage) {
         // 微信开放数据域存储（好友排行榜）
         if (mode === 'daily' && scoreValue !== undefined) {
             wx.setUserCloudStorage({
-                KVDataList: [{ key: `daily_score_${getTodayString()}`, value: scoreValue.toString() }]
+                KVDataList: [{ key: `daily_score_${getTodayString()}`, value: scoreValue.toString() }],
+                fail: (err: any) => console.warn('[setUserCloudStorage] 上报每日擂台失败:', err)
             });
         } else {
             wx.setUserCloudStorage({
-                KVDataList: [{ key: 'score', value: playerData.level.toString() }]
+                KVDataList: [{ key: 'score', value: playerData.level.toString() }],
+                fail: (err: any) => console.warn('[setUserCloudStorage] 上报主线关卡失败:', err)
             });
         }
     }
@@ -4122,7 +4176,7 @@ function checkMatch() {
             setTimeout(() => {
                 if (currentGameMode === 'main') {
                     currentLevel++;
-                    playerData.level = currentLevel;
+                    playerData.level = Math.max(playerData.level || 1, currentLevel);
                     savePlayerData();
                     wx.showModal({
                         title: '过关！',
