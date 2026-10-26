@@ -734,7 +734,11 @@ function updateGlobalBackground(isGameActive = false, level = 1) {
         bgSprite.texture = themeTextures[index];
     } else {
         const bgIndex = ['bg1', 'bg2', 'bg3', 'bg4', 'bg5', 'bg6', 'bg7'].indexOf(equippedBg.id);
-        if (bgIndex !== -1) bgSprite.texture = themeTextures[bgIndex];
+        if (bgIndex !== -1 && themeTextures[bgIndex]) {
+            bgSprite.texture = themeTextures[bgIndex];
+        } else {
+            bgSprite.texture = themeTextures[0];
+        }
     }
 }
 
@@ -4728,9 +4732,12 @@ function checkLoadingComplete() {
 }
 
 let assetsLoaded = false;
+let isGameInitialized = false;
 function checkAllReady() {
     updateProgressBar();
     if (assetsLoaded && subThemeLoaded && subMediaLoaded) {
+        if (isGameInitialized) return;
+        isGameInitialized = true;
         loadingSubText.text = '准备进入游戏...';
         const timeElapsed = Date.now() - loadingStartTime;
         const delay = Math.max(0, MIN_LOADING_TIME - timeElapsed);
