@@ -17,6 +17,7 @@ const THEME_ASSETS = 'subThemeAssets/';
 const MEDIA_ASSETS = 'subMediaAssets/';
 import { LevelGenerator, TileData } from './core/LevelGenerator';
 import { loadingArtBase64 } from './loadingArtBase64';
+import { cloudSave, PlayerData } from './core/cloudSave';
 
 function getTodayString() {
     const d = new Date();
@@ -225,10 +226,13 @@ if (typeof wx !== 'undefined') {
     }
 }
 
-function playSFX(buffer: any, volume: number) {
+function playSFX(buffer: any, volume: number, playbackRate = 1.0) {
     if (!webAudioCtx || !buffer || playerData?.settings?.sfx === false) return;
     const source = webAudioCtx.createBufferSource();
     source.buffer = buffer;
+    if (playbackRate !== 1.0 && 'playbackRate' in source) {
+        source.playbackRate.value = playbackRate;
+    }
     const gainNode = webAudioCtx.createGain();
     gainNode.gain.value = volume;
     source.connect(gainNode);
@@ -236,8 +240,18 @@ function playSFX(buffer: any, volume: number) {
     source.start(0);
 }
 
+let clearComboCount = 0;
+let lastClearTime = 0;
 function playClearSFX() {
-    playSFX(clearAudioBuffer, 0.8);
+    const now = Date.now();
+    if (now - lastClearTime < 4500) {
+        clearComboCount = Math.min(clearComboCount + 1, 3);
+    } else {
+        clearComboCount = 0;
+    }
+    lastClearTime = now;
+    const rate = 1.0 + clearComboCount * 0.08;
+    playSFX(clearAudioBuffer, 0.8, rate);
 }
 
 function playClickSFX() {
@@ -323,25 +337,6 @@ const GRID_START_Y = screenHeight * 0.28;
 
 
 // ================= 玩家数据与商城配置 =================
-interface PlayerData {
-    coins: number;
-    unlocked: { tiles: string[]; emojis: string[]; bgs: string[]; vfx: string[]; };
-    equipped: { tile: string; emoji: string; bg: string; vfx: string; };
-    props: { undo: number; extract: number; shuffle: number; };
-    level: number;
-    checkInDate: string; // "YYYY-MM-DD"
-    gameClubDate: string; // "YYYY-MM-DD"
-    checkInStreak: number;
-    dailyShareDate?: string;
-    adDate?: string;
-    adCount?: number;
-    shareDate?: string;
-    shareCount?: number;
-    lastDailySharePopupDate?: string;
-    settings: { bgm: boolean; sfx: boolean; vibration: boolean; nickname?: string; dailyShareDate?: string; };
-    unlockedItems: string[];
-    lastUpdated: number;
-}
 const defaultPlayerData: PlayerData = {
     coins: 200, // 初始送一些金币
     unlocked: { tiles: ['default'], emojis: ['default'], bgs: ['auto', 'bg6', 'bg7'], vfx: ['default'] },
@@ -444,7 +439,52 @@ if (typeof wx !== 'undefined') {
             title: '奇趣果宝消太好玩了，快来和我一起挑战最强关卡！'
         }));
     }
+    if (wx.onHide) {
+        wx.onHide(() => {
+            cloudSave.flushIfDirty(() => playerData);
+        });
+    }
 }
+
+// 启动后异步拉取并合并云存档（不阻塞本地秒开）
+cloudSave.init(
+    () => playerData,
+    defaultPlayerData,
+    (merged) => {
+        playerData = merged;
+        try {
+            const dataStr = JSON.stringify(playerData);
+            if (typeof wx !== 'undefined') wx.setStorageSync('playerData', dataStr);
+            else if (typeof localStorage !== 'undefined') localStorage.setItem('playerData', dataStr);
+        } catch (e) {
+            console.error('[Storage] 云端合并后回写本地失败:', e);
+        }
+
+        // 刷新内存与 UI 状态
+        if (typeof gameContainer === 'undefined' || !gameContainer || !gameContainer.visible) {
+            if (typeof currentLevel !== 'undefined') {
+                currentLevel = Math.max(currentLevel, playerData.level || 1);
+            }
+            if (typeof updateGlobalBackground === 'function') {
+                updateGlobalBackground(false);
+            }
+        }
+        if (coinTextObj) coinTextObj.text = playerData.coins.toString();
+        if (btnUndoGlobal) btnUndoGlobal.updateCount(playerData.props.undo);
+        if (btnExtractGlobal) btnExtractGlobal.updateCount(playerData.props.extract);
+        if (btnShuffleGlobal) btnShuffleGlobal.updateCount(playerData.props.shuffle);
+        if (typeof shopContainer !== 'undefined' && shopContainer && shopContainer.visible && typeof renderShopScreen === 'function') {
+            renderShopScreen();
+        }
+        if (playerData.settings?.bgm === false) {
+            stopBGM();
+        }
+        if (typeof refreshAllGameTiles === 'function') {
+            refreshAllGameTiles();
+        }
+        console.log(`[CloudSave] 同步合并完成: Level ${playerData.level}, Coins ${playerData.coins}`);
+    }
+);
 
 let coinTextObj: PIXI.Text;
 let btnUndoGlobal: any;
@@ -562,7 +602,7 @@ const checkAndWatchAd = (onSuccess: () => void, onFail?: () => void) => {
 };
 
 let lastUploadedScore = -1;
-const savePlayerData = (mode: 'main' | 'daily' = 'main', scoreValue?: number) => {
+const savePlayerData = (mode: 'main' | 'daily' = 'main', scoreValue?: number, immediate = false) => {
     playerData.lastUpdated = Date.now();
     try {
         const dataStr = JSON.stringify(playerData);
@@ -572,6 +612,12 @@ const savePlayerData = (mode: 'main' | 'daily' = 'main', scoreValue?: number) =>
         console.error('[Storage] 本地保存 playerData 失败:', e);
     }
     if (coinTextObj) coinTextObj.text = playerData.coins.toString();
+
+    if (immediate) {
+        cloudSave.flush(playerData);
+    } else {
+        cloudSave.schedulePush(() => playerData);
+    }
 
     if (typeof wx !== 'undefined' && wx.setUserCloudStorage) {
         // 微信开放数据域存储（好友排行榜）
@@ -644,12 +690,12 @@ function loadThemeAssets() {
 }
 const SHOP_ITEMS = {
     tiles: [
-        { id: 'default', name: '经典奶白', price: 0, color: 0xFFFDF8, base: 0xD7CCC8 },
-        { id: 'mahjong', name: '国粹麻将', price: 200, color: 0xFFFFFF, base: 0x4CAF50 },
-        { id: 'jelly', name: '半透果冻', price: 300, color: 0xB3E5FC, alpha: 0.85, base: 0x03A9F4 },
-        { id: 'wood', name: '原木雕刻', price: 300, color: 0xA1887F, base: 0x5D4037 },
-        { id: 'metal', name: '未来机甲', price: 400, color: 0xE0E0E0, base: 0x607D8B },
-        { id: 'biscuit', name: '香甜饼干', price: 400, color: 0xFFE082, base: 0x8D6E63 }
+        { id: 'default', name: '经典奶白', price: 0, color: 0xFFFDF8, base: 0xD7CCC8, patternOffsetY: 0 },
+        { id: 'mahjong', name: '国粹麻将', price: 200, color: 0xFFFFFF, base: 0x4CAF50, patternOffsetY: 0 },
+        { id: 'jelly', name: '半透果冻', price: 300, color: 0xB3E5FC, alpha: 0.85, base: 0x03A9F4, patternOffsetY: 0 },
+        { id: 'wood', name: '原木雕刻', price: 300, color: 0xA1887F, base: 0x5D4037, patternOffsetY: 0 },
+        { id: 'metal', name: '未来机甲', price: 400, color: 0xE0E0E0, base: 0x607D8B, patternOffsetY: 0 },
+        { id: 'biscuit', name: '香甜饼干', price: 400, color: 0xFFE082, base: 0x8D6E63, patternOffsetY: 0 }
     ],
     emojis: [
         { id: 'default', name: '缤纷鲜果', price: 0, textures: fruitTextures },
@@ -1261,7 +1307,7 @@ btnClaimCheckIn.on('pointerdown', () => {
     playerData.coins += reward;
     playerData.checkInStreak = currentStreak + 1;
     playerData.checkInDate = getOffsetDateInfo(0).key.replace('daily_score_', '');
-    savePlayerData();
+    savePlayerData('main', undefined, true);
     if (coinTextObj) coinTextObj.text = playerData.coins.toString();
     wx.showToast({ title: `签到成功，金币+${reward}`, icon: 'none' });
 
@@ -2221,7 +2267,7 @@ function initHomeScreen() {
             if (val && typeof wx !== 'undefined' && (wx as any).vibrateShort) (wx as any).vibrateShort({ type: 'light' });
         });
 
-        const versionText = new PIXI.Text('当前版本是v1.1.12', {
+        const versionText = new PIXI.Text('当前版本是v1.1.13', {
             fontFamily: '"PingFang SC"', fontSize: 12, fill: '#9E9E9E'
         });
         versionText.anchor.set(0.5);
@@ -2575,6 +2621,22 @@ function createShopCard(item: any, category: string, isUnlocked: boolean, isEqui
         const scale = Math.max(cardW / sprite.texture.width, cardH / sprite.texture.height);
         sprite.scale.set(scale);
         content.addChild(sprite);
+
+        if (item.id === 'auto') {
+            const autoTag = new PIXI.Container();
+            autoTag.position.set(cardW / 2, cardH / 2 - 12);
+            const tagBg = new PIXI.Graphics();
+            tagBg.beginFill(0x000000, 0.55);
+            tagBg.lineStyle(1.5, 0xFFFFFF, 0.8);
+            tagBg.drawRoundedRect(-44, -14, 88, 28, 14);
+            tagBg.endFill();
+            const tagText = new PIXI.Text('🎲 随机轮换', {
+                fontFamily: '"PingFang SC", sans-serif', fontSize: 12, fill: '#FFFFFF', fontWeight: 'bold'
+            });
+            tagText.anchor.set(0.5);
+            autoTag.addChild(tagBg, tagText);
+            content.addChild(autoTag);
+        }
     } else {
         const gradients: any = {
             tiles: ['#F1F8E9', '#DCEDC8'],
@@ -2601,7 +2663,7 @@ function createShopCard(item: any, category: string, isUnlocked: boolean, isEqui
             const tilePreview = createTileGraphics({ id: 1, type: 1, z: 1, x: 0, y: 0, isLocked: false, isFrozen: false }, item);
             tilePreview.x = cardW / 2;
             tilePreview.y = cardH / 2 - 10;
-            tilePreview.scale.set(1.5); // 放大预览
+            tilePreview.scale.set(1.8); // 放大预览
             content.addChild(tilePreview);
         } else if (category === 'emojis') {
             const previewContainer = new PIXI.Container();
@@ -2748,6 +2810,17 @@ function createShopCard(item: any, category: string, isUnlocked: boolean, isEqui
         checkText.anchor.set(0.5);
         checkText.position.set(cardW / 2, cardH - 18);
         content.addChild(checkText);
+    } else if (isUnlocked) {
+        const useBg = new PIXI.Graphics();
+        useBg.beginFill(0x42A5F5);
+        useBg.drawRoundedRect(cardW / 2 - 35, cardH - 30, 70, 24, 12);
+        useBg.endFill();
+        content.addChild(useBg);
+
+        const useText = new PIXI.Text('使用', { fontSize: 12, fill: '#FFFFFF', fontWeight: 'bold' });
+        useText.anchor.set(0.5);
+        useText.position.set(cardW / 2, cardH - 18);
+        content.addChild(useText);
     } else if (!isUnlocked) {
         const darkOverlay = new PIXI.Graphics();
         darkOverlay.beginFill(0x000000, 0.15);
@@ -3098,7 +3171,7 @@ function renderShopScreen() {
                                 playerData.props.shuffle += 3;
                             }
                             if (typeof wx !== 'undefined') wx.showToast({ title: '购买成功！' });
-                            savePlayerData();
+                            savePlayerData('main', undefined, true);
                             renderShopScreen();
                         };
 
@@ -3133,7 +3206,7 @@ function renderShopScreen() {
                         playerData.coins -= item.price;
                         (playerData.unlocked as any)[currentShopTab].push(item.id);
                         (playerData.equipped as any)[equipKey] = item.id;
-                        savePlayerData();
+                        savePlayerData('main', undefined, true);
                         updateGlobalBackground(false); // 实时更新背景
                         refreshAllGameTiles(); // 实时联动游戏内的所有砖块
                         if (typeof wx !== 'undefined') wx.showToast({ title: '解锁成功！', icon: 'success' });
@@ -3636,7 +3709,7 @@ function drawTileBg(bg: PIXI.Sprite, tileId: string) {
     bg.texture = tileSkinTextures[tileId] || tileSkinTextures['default'];
     // Size is exactly proportional to the 168x190 Canvas we used in Node.js
     // Let's set height proportionally to the width so it doesn't squish.
-    const targetFaceSize = TILE_SIZE * 1.08; // 稍微比网格大一点点显得饱满
+    const targetFaceSize = TILE_SIZE * 1.06; // 紧凑留出 ~1.5px 细缝，既不粘连也不显松散
     const scale = targetFaceSize / 128; // 128 is the face size in our generated PNG
 
     bg.width = 168 * scale;
@@ -3648,23 +3721,49 @@ function drawTileBg(bg: PIXI.Sprite, tileId: string) {
     bg.y = 0; // 不再需要 y 偏移，anchor 已经完美对齐了顶面
 }
 
+function getTilePatternOffsetY(tileId: string): number {
+    const tileCfg = SHOP_ITEMS.tiles.find((t: any) => t.id === tileId);
+    return tileCfg?.patternOffsetY ?? 0;
+}
+
+function createBlindQuestionNode(offsetY: number): PIXI.Text {
+    const node = new PIXI.Text('?', new PIXI.TextStyle({
+        fontFamily: '"Arial Rounded MT Bold", "PingFang SC", sans-serif',
+        fontSize: TILE_SIZE * 0.62,
+        fontWeight: 'bold',
+        fill: '#8D6E63',
+        align: 'center'
+    }));
+    node.name = 'patternNode';
+    node.anchor.set(0.5);
+    node.y = offsetY;
+    return node;
+}
+
 function refreshAllGameTiles() {
     const allTiles = [...(tileContainer.children as GameTile[]), ...holdingArea, ...extractedSlots.filter(t => t)];
     if (allTiles.length === 0) return;
 
     const equippedTile = SHOP_ITEMS.tiles.find((t: any) => t.id === playerData.equipped.tile) || SHOP_ITEMS.tiles[0];
     const equippedEmoji = SHOP_ITEMS.emojis.find((e: any) => e.id === playerData.equipped.emoji) || SHOP_ITEMS.emojis[0];
+    const offsetY = getTilePatternOffsetY(equippedTile.id);
 
     allTiles.forEach(tile => {
         if (!tile) return;
         const bg = tile.getChildByName('bg') as PIXI.Sprite;
         if (bg) drawTileBg(bg, equippedTile.id);
 
-        if (!tile.tileData.isBlind) {
-            const patternNode = tile.getChildByName('patternNode') as PIXI.Sprite;
-            if (patternNode && patternNode instanceof PIXI.Sprite) {
+        const patternNode = tile.getChildByName('patternNode') as PIXI.Sprite | PIXI.Text;
+        if (patternNode) {
+            patternNode.y = offsetY;
+            if (!tile.tileData.isBlind && patternNode instanceof PIXI.Sprite) {
                 const texList = (equippedEmoji.textures && equippedEmoji.textures.length > 0) ? equippedEmoji.textures : fruitTextures;
-                patternNode.texture = texList[tile.tileType % texList.length];
+                const tex = texList[tile.tileType % texList.length];
+                patternNode.texture = tex;
+                const maxDimension = Math.max(tex.width, tex.height);
+                if (maxDimension > 0) {
+                    patternNode.scale.set((TILE_SIZE * 0.78) / maxDimension);
+                }
             }
         }
     });
@@ -3688,16 +3787,11 @@ function createTileGraphics(data: TileData, themeOverride?: any): GameTile {
 
     // 4. 图案 (使用 Sprite 支持多主题切图，兼顾盲盒的 Text)
     const equippedEmoji = SHOP_ITEMS.emojis.find((e: any) => e.id === playerData.equipped.emoji) || SHOP_ITEMS.emojis[0];
+    const patternY = getTilePatternOffsetY(equippedTile.id);
 
     let patternNode: PIXI.Sprite | PIXI.Text;
     if (data.isBlind) {
-        patternNode = new PIXI.Text('?', new PIXI.TextStyle({
-            fontFamily: '"Arial Rounded MT Bold", "PingFang SC", sans-serif',
-            fontSize: TILE_SIZE * 0.7,
-            fontWeight: 'bold',
-            fill: '#8D6E63', // 柔和的浅棕色，不刺眼
-            align: 'center'
-        }));
+        patternNode = createBlindQuestionNode(patternY);
     } else {
         const texList = (equippedEmoji.textures && equippedEmoji.textures.length > 0) ? equippedEmoji.textures : fruitTextures;
         const tex = texList[data.type % texList.length];
@@ -3705,22 +3799,14 @@ function createTileGraphics(data: TileData, themeOverride?: any): GameTile {
 
         // 根据背景白色区域的大小，等比例自适应缩放（保持水果不规则的原始宽高比）
         const maxDimension = Math.max(tex.width, tex.height);
-        const targetPatternSize = TILE_SIZE * 0.92; // 设定目标包围盒的最大边长
+        const targetPatternSize = TILE_SIZE * 0.78; // 设定目标包围盒的最大边长
         patternNode.scale.set(targetPatternSize / maxDimension);
 
         patternNode.blendMode = PIXI.BLEND_MODES.NORMAL;
+        patternNode.name = 'patternNode';
+        patternNode.anchor.set(0.5);
+        patternNode.y = patternY;
     }
-
-    patternNode.name = 'patternNode';
-    patternNode.anchor.set(0.5);
-
-    let patternY = 0;
-    if (equippedTile.id === 'metal') {
-        patternY = -6; // 之前移了 -12 太多了，现在调成 -6 刚好在正中央
-    } else if (equippedTile.id === 'biscuit') {
-        patternY = -6;  // 饼干调成 -4
-    }
-    patternNode.y = patternY;
 
     tile.addChild(patternNode);
 
@@ -3823,6 +3909,11 @@ function updateTileStates() {
 
         const bg = t1.getChildByName('bg') as PIXI.Sprite;
         const pattern = t1.getChildByName('patternNode') as PIXI.Sprite | PIXI.Text;
+        const lockBg = t1.getChildByName('lockBg');
+        const lockIcon = t1.getChildByName('lockIcon');
+        const iceOverlay = t1.getChildByName('iceOverlay');
+        const iceIcon = t1.getChildByName('iceIcon');
+        const bombBadge = t1.getChildByName('bombBadge');
 
         (t1 as any).isCovered = isCovered;
 
@@ -3832,6 +3923,11 @@ function updateTileStates() {
                 if (t1.tileData.isBlind) pattern.alpha = 0.5;
                 else (pattern as PIXI.Sprite).tint = 0x888888;
             }
+            if (lockBg) lockBg.alpha = 0.5;
+            if (lockIcon) lockIcon.alpha = 0.5;
+            if (iceOverlay) iceOverlay.alpha = 0.45;
+            if (iceIcon) iceIcon.alpha = 0.4;
+            if (bombBadge) bombBadge.alpha = 0.55;
             t1.interactive = false;
         } else {
             if (bg) bg.tint = 0xFFFFFF;
@@ -3839,6 +3935,11 @@ function updateTileStates() {
                 if (t1.tileData.isBlind) pattern.alpha = 1.0;
                 else (pattern as PIXI.Sprite).tint = 0xFFFFFF;
             }
+            if (lockBg) lockBg.alpha = 1.0;
+            if (lockIcon) lockIcon.alpha = 1.0;
+            if (iceOverlay) iceOverlay.alpha = 1.0;
+            if (iceIcon) iceIcon.alpha = 0.8;
+            if (bombBadge) bombBadge.alpha = 1.0;
             // 未被遮挡时，如果被锁住，依然不可点击
             t1.interactive = !t1.tileData.isLocked;
         }
@@ -3889,11 +3990,11 @@ function onTileClicked(tile: GameTile) {
 
         // 等比例自适应缩放（保持水果不规则的原始宽高比）
         const maxDimension = Math.max(tex.width, tex.height);
-        const targetPatternSize = TILE_SIZE * 0.92;
+        const targetPatternSize = TILE_SIZE * 0.78;
         newPattern.scale.set(targetPatternSize / maxDimension);
 
         newPattern.blendMode = PIXI.BLEND_MODES.NORMAL;
-        newPattern.y = 0; // 与 createTileGraphics 保持一致，绝对居中
+        newPattern.y = getTilePatternOffsetY(playerData.equipped.tile);
         tile.addChildAt(newPattern, insertIndex);
         (tile.tileData as any).wasBlind = true;
         tile.tileData.isBlind = false;
@@ -3913,7 +4014,15 @@ function onTileClicked(tile: GameTile) {
             const bombBadge = t.getChildByName('bombBadge') as PIXI.Container;
             if (bombBadge) {
                 const bombNumText = bombBadge.getChildByName('bombNumText') as PIXI.Text;
-                if (bombNumText) bombNumText.text = `${t.tileData.bombTimer}`;
+                if (bombNumText) {
+                    bombNumText.text = `${t.tileData.bombTimer}`;
+                    if (t.tileData.bombTimer <= 3) {
+                        bombNumText.style.fill = '#FFEB3B';
+                        bombNumText.style.stroke = '#B71C1C';
+                        bombNumText.style.strokeThickness = 4;
+                        bombBadge.scale.set(1.25);
+                    }
+                }
             }
         }
     });
@@ -4199,7 +4308,7 @@ function checkMatch() {
                 if (currentGameMode === 'main') {
                     currentLevel++;
                     playerData.level = Math.max(playerData.level || 1, currentLevel);
-                    savePlayerData();
+                    savePlayerData('main', undefined, true);
                     wx.showModal({
                         title: '过关！',
                         content: `太棒了，即将进入第 ${currentLevel} 关`,
@@ -4208,7 +4317,7 @@ function checkMatch() {
                     });
                 } else {
                     playerData.coins += 100;
-                    savePlayerData('daily', gameTimeSeconds);
+                    savePlayerData('daily', gameTimeSeconds, true);
 
                     if (typeof wx !== 'undefined' && wx.setUserCloudStorage) {
                         wx.setUserCloudStorage({
@@ -4445,11 +4554,7 @@ function performUndo() {
                     (tile.tileData as any).wasBlind = false;
                     const patternNode = tile.getChildByName('patternNode');
                     if (patternNode) tile.removeChild(patternNode);
-                    const qSprite = new PIXI.Text('❓', { fontSize: TILE_SIZE * 0.65, align: 'center' });
-                    qSprite.name = 'patternNode';
-                    qSprite.anchor.set(0.5);
-                    const equippedTile = SHOP_ITEMS.tiles.find((t: any) => t.id === playerData.equipped.tile) || SHOP_ITEMS.tiles[0];
-                    qSprite.y = (equippedTile.id === 'metal' || equippedTile.id === 'biscuit') ? -6 : 0;
+                    const qSprite = createBlindQuestionNode(getTilePatternOffsetY(playerData.equipped.tile));
 
                     // 将 qSprite 插入到 bg 之后，darkOverlay 之前
                     const bgNode = tile.getChildByName('bg');
@@ -4536,8 +4641,11 @@ function performShuffle() {
         return;
     }
 
-    const activeTiles = tileContainer.children as GameTile[];
-    if (activeTiles.length === 0) return;
+    const activeTiles = (tileContainer.children as GameTile[]).filter(t => !extractedSlots.includes(t));
+    if (activeTiles.length === 0) {
+        wx.showToast({ title: '棋盘上没有可洗牌的方块', icon: 'none' });
+        return;
+    }
 
     playerData.props.shuffle--;
     savePlayerData();
@@ -4549,16 +4657,21 @@ function performShuffle() {
         [types[i], types[j]] = [types[j], types[i]];
     }
 
+    const equippedEmoji = SHOP_ITEMS.emojis.find((e: any) => e.id === playerData.equipped.emoji) || SHOP_ITEMS.emojis[0];
+    const texList = (equippedEmoji.textures && equippedEmoji.textures.length > 0) ? equippedEmoji.textures : fruitTextures;
+
     activeTiles.forEach((t, idx) => {
         t.tileType = types[idx];
         t.tileData.type = types[idx]; // 必须同步更新 tileData 里的 type，否则盲盒翻开时会显示错误的图案
         if (t.tileData.isBlind) return;
-        const equippedEmoji = SHOP_ITEMS.emojis.find((e: any) => e.id === playerData.equipped.emoji) || SHOP_ITEMS.emojis[0];
-        const texList = (equippedEmoji.textures && equippedEmoji.textures.length > 0) ? equippedEmoji.textures : fruitTextures;
         const tex = texList[t.tileType % texList.length];
         const patternNode = t.getChildByName('patternNode') as PIXI.Sprite;
         if (patternNode && patternNode instanceof PIXI.Sprite) {
             patternNode.texture = tex;
+            const maxDimension = Math.max(tex.width, tex.height);
+            if (maxDimension > 0) {
+                patternNode.scale.set((TILE_SIZE * 0.78) / maxDimension);
+            }
         }
     });
 
@@ -4820,7 +4933,7 @@ if (typeof wx !== 'undefined' && wx.loadSubpackage) {
             subThemeLoaded = true;
             checkLoadingComplete();
         },
-        complete: () => {}
+        complete: () => { }
     });
 
     wx.loadSubpackage({
@@ -4836,7 +4949,7 @@ if (typeof wx !== 'undefined' && wx.loadSubpackage) {
             subMediaLoaded = true;
             checkLoadingComplete();
         },
-        complete: () => {}
+        complete: () => { }
     });
 } else {
     loadThemeAssets();

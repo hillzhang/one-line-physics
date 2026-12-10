@@ -67,12 +67,21 @@ def compress_image(src_path, dest_path):
     os.makedirs(os.path.dirname(dest_path), exist_ok=True)
     orig_size = os.path.getsize(src_path)
     
-    if orig_size < 50 * 1024:
-        shutil.copy2(src_path, dest_path)
+    # 图标与材质保留 RGBA 高清平滑边缘，避免 256 色量化产生暗色毛边
+    if orig_size < 120 * 1024 or os.path.basename(src_path).startswith('tile_') or os.path.basename(src_path).startswith('sprite_fruits'):
+        with Image.open(src_path) as im:
+            im.save(dest_path, optimize=True)
         return
 
     with Image.open(src_path) as im:
         if im.mode == 'RGBA':
+            # 清理全透明像素的黑底 RGB，防止量化混合出黑毛边
+            px = im.load()
+            w, h = im.size
+            for y in range(h):
+                for x in range(w):
+                    if px[x, y][3] == 0:
+                        px[x, y] = (255, 255, 255, 0)
             q = im.quantize(colors=256, method=Image.FASTOCTREE)
             q.save(dest_path, optimize=True)
         elif im.mode == 'RGB':
