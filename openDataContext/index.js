@@ -4,6 +4,26 @@ let context = sharedCanvas.getContext('2d');
 let currentScoreKey = 'score';
 let currentFormat = 'level';
 let currentTitle = '';
+let currentMyLevel = 1;
+let selfUserInfo = null;
+let selfInfoRequested = false;
+
+function ensureSelfUserInfo() {
+  if (selfInfoRequested || typeof wx.getUserInfo !== 'function') return;
+  selfInfoRequested = true;
+  wx.getUserInfo({
+    openIdList: ['selfOpenId'],
+    success: (res) => {
+      if (res && res.data && res.data.length > 0) {
+        selfUserInfo = res.data[0];
+        if (cachedDataLists[currentScoreKey]) {
+          drawLeaderboard(cachedDataLists[currentScoreKey]);
+        }
+      }
+    },
+    fail: () => {}
+  });
+}
 
 let scrollY = 0;
 let maxScrollY = 0;
@@ -79,35 +99,54 @@ function drawLeaderboard(dataList) {
 
   let cardWidth = 300;
   let cardLeft = centerX - cardWidth / 2;
+  let footerHeight = 62;
+  let listAreaHeight = logicalHeight - footerHeight;
 
-  let totalHeight = dataList.length * 56 + 20;
-  maxScrollY = Math.max(0, totalHeight - logicalHeight);
+  let startY = (currentFormat === 'time') ? 40 : 10;
+  let totalHeight = dataList.length * 56 + startY + 10;
+  maxScrollY = Math.max(0, totalHeight - listAreaHeight);
 
+  // 裁剪上方列表滚动区，不覆盖底部「我的排名」栏
   context.save();
+  context.beginPath();
+  context.rect(0, 0, logicalWidth, listAreaHeight);
+  context.clip();
   context.translate(0, scrollY);
 
   // 画好友列表
   dataList.forEach((item, index) => {
     let cardHeight = 48;
-    // 如果是每日擂台模式，顶部留出 40px 给日期选择器
-    let startY = (currentFormat === 'time') ? 40 : 10;
     let y = index * 56 + startY; 
 
-    // 背景卡片 (与主域排行榜颜色同步，交替深浅)
+    // 背景卡片 (温暖田园奶油交替底)
     if (index % 2 === 0) {
-      context.fillStyle = 'rgba(55, 65, 81, 0.8)'; // 对应 0x374151
+      context.fillStyle = '#FFFFFF';
     } else {
-      context.fillStyle = 'rgba(31, 41, 55, 0.8)'; // 对应 0x1F2937
+      context.fillStyle = '#FFF8E1';
     }
     context.fillRoundRect(cardLeft, y, cardWidth, cardHeight, 12);
+    context.strokeStyle = 'rgba(141, 110, 99, 0.18)';
+    context.lineWidth = 1;
+    context.strokeRoundRect(cardLeft, y, cardWidth, cardHeight, 12);
 
-    // 排名文字
+    // 排名文字 (前三名奖牌，其余深棕数字)
     let rankX = cardLeft + 28;
-    context.fillStyle = '#FBBF24'; // 全体使用金黄色名次，不要圆圈
-    context.font = '900 16px system-ui';
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-    context.fillText(`${index + 1}`, rankX, y + cardHeight / 2 + 1);
+    if (index === 0) {
+      context.font = '18px system-ui';
+      context.fillText('🥇', rankX, y + cardHeight / 2 + 1);
+    } else if (index === 1) {
+      context.font = '18px system-ui';
+      context.fillText('🥈', rankX, y + cardHeight / 2 + 1);
+    } else if (index === 2) {
+      context.font = '18px system-ui';
+      context.fillText('🥉', rankX, y + cardHeight / 2 + 1);
+    } else {
+      context.fillStyle = '#8D6E63';
+      context.font = 'bold 15px system-ui';
+      context.fillText(`${index + 1}`, rankX, y + cardHeight / 2 + 1);
+    }
 
     // 头像
     let avatarX = cardLeft + 65;
@@ -135,8 +174,8 @@ function drawLeaderboard(dataList) {
     }
 
     // 昵称
-    context.fillStyle = '#FFFFFF';
-    context.font = 'normal 15px system-ui';
+    context.fillStyle = '#4E342E';
+    context.font = 'bold 14px system-ui';
     context.textAlign = 'left';
     context.textBaseline = 'middle';
     let nickname = item.nickname || '神秘玩家';
@@ -157,15 +196,125 @@ function drawLeaderboard(dataList) {
       displayStr = `${score} 关`;
     }
 
-    // 绿色分数文字，靠右对齐，不需要底色徽章
-    context.fillStyle = '#10B981'; // 翠绿色
-    context.font = 'bold 15px system-ui';
-    context.textAlign = 'right';
+    // 胶囊底 + 翠绿/暖橙分数文字
+    context.fillStyle = currentFormat === 'time' ? '#FEF3C7' : '#D1FAE5';
+    context.fillRoundRect(cardLeft + cardWidth - 76, y + cardHeight / 2 - 12, 64, 24, 12);
+    context.fillStyle = currentFormat === 'time' ? '#D97706' : '#059669';
+    context.font = 'bold 13px system-ui';
+    context.textAlign = 'center';
     context.textBaseline = 'middle';
-    context.fillText(displayStr, cardLeft + cardWidth - 20, y + cardHeight / 2 + 1);
+    context.fillText(displayStr, cardLeft + cardWidth - 44, y + cardHeight / 2 + 1);
   });
   
-  context.restore(); // restore translate
+  context.restore(); // restore clip + translate
+
+  // ================= 底部固定「我的排名」卡片 =================
+  let myIndex = -1;
+  let myItem = null;
+  if (selfUserInfo) {
+    myIndex = dataList.findIndex(item =>
+      (selfUserInfo.avatarUrl && item.avatarUrl === selfUserInfo.avatarUrl) ||
+      (selfUserInfo.nickName && item.nickname === selfUserInfo.nickName)
+    );
+    if (myIndex !== -1) myItem = dataList[myIndex];
+  }
+
+  let footerY = logicalHeight - 54;
+  let footerH = 48;
+
+  // 顶部分割线
+  context.strokeStyle = 'rgba(141, 110, 99, 0.25)';
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(cardLeft, footerY - 7);
+  context.lineTo(cardLeft + cardWidth, footerY - 7);
+  context.stroke();
+
+  // 暖鹅黄高亮底 + 琥珀金粗边框
+  context.fillStyle = '#FFF3CD';
+  context.fillRoundRect(cardLeft, footerY, cardWidth, footerH, 12);
+  context.strokeStyle = '#F59E0B';
+  context.lineWidth = 2;
+  context.strokeRoundRect(cardLeft, footerY, cardWidth, footerH, 12);
+
+  // 我的名次
+  let myRankX = cardLeft + 28;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  if (myIndex === 0) {
+    context.font = '18px system-ui';
+    context.fillText('🥇', myRankX, footerY + footerH / 2 + 1);
+  } else if (myIndex === 1) {
+    context.font = '18px system-ui';
+    context.fillText('🥈', myRankX, footerY + footerH / 2 + 1);
+  } else if (myIndex === 2) {
+    context.font = '18px system-ui';
+    context.fillText('🥉', myRankX, footerY + footerH / 2 + 1);
+  } else {
+    context.fillStyle = '#B45309';
+    context.font = 'bold 14px system-ui';
+    context.fillText(myIndex !== -1 ? `${myIndex + 1}` : '-', myRankX, footerY + footerH / 2 + 1);
+  }
+
+  // 我的头像
+  let myAvatarX = cardLeft + 65;
+  let avatarSource = myItem || selfUserInfo;
+  if (avatarSource && avatarSource.avatarUrl) {
+    if (!avatarSource._cachedAvatarImg) {
+      let avatarImg = wx.createImage();
+      avatarImg.src = avatarSource.avatarUrl;
+      avatarSource._cachedAvatarImg = avatarImg;
+      avatarImg.onload = () => {
+        avatarSource._avatarLoaded = true;
+        if (cachedDataLists[currentScoreKey]) {
+          drawLeaderboard(cachedDataLists[currentScoreKey]);
+        }
+      };
+    }
+    if (avatarSource._avatarLoaded && avatarSource._cachedAvatarImg) {
+      context.save();
+      context.beginPath();
+      context.arc(myAvatarX, footerY + footerH / 2, 14, 0, Math.PI * 2, false);
+      context.clip();
+      context.drawImage(avatarSource._cachedAvatarImg, myAvatarX - 14, footerY + footerH / 2 - 14, 28, 28);
+      context.restore();
+    }
+  }
+
+  // 我的昵称标注
+  context.fillStyle = '#5D4037';
+  context.font = 'bold 14px system-ui';
+  context.textAlign = 'left';
+  context.textBaseline = 'middle';
+  let myNick = (selfUserInfo && selfUserInfo.nickName) ? selfUserInfo.nickName : (myItem && myItem.nickname) || '我';
+  if (myNick.length > 5) myNick = myNick.substring(0, 5) + '..';
+  context.fillText(`我 (${myNick})`, cardLeft + 90, footerY + footerH / 2 + 1);
+
+  // 我的成绩胶囊
+  let myDisplayStr = '';
+  if (myItem) {
+    let myScore = 0;
+    let kv = myItem.KVDataList.find(k => k.key === currentScoreKey);
+    if (kv) myScore = parseInt(kv.value, 10);
+    if (currentFormat === 'time') {
+      let m = Math.floor(myScore / 60).toString().padStart(2, '0');
+      let s = (myScore % 60).toString().padStart(2, '0');
+      myDisplayStr = `${m}:${s}`;
+    } else {
+      myDisplayStr = `${myScore} 关`;
+    }
+  } else {
+    myDisplayStr = currentFormat === 'time' ? '未挑战' : `${currentMyLevel} 关`;
+  }
+
+  context.fillStyle = '#FDE68A';
+  context.fillRoundRect(cardLeft + cardWidth - 76, footerY + footerH / 2 - 12, 64, 24, 12);
+  context.fillStyle = '#B45309';
+  context.font = 'bold 13px system-ui';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(myDisplayStr, cardLeft + cardWidth - 44, footerY + footerH / 2 + 1);
+
   context.restore(); // restore initial scale
 }
 
@@ -178,6 +327,8 @@ wx.onMessage(data => {
     currentScoreKey = data.scoreKey || 'score';
     currentFormat = data.formatType || 'level';
     currentTitle = data.title || '';
+    if (data.myLevel) currentMyLevel = data.myLevel;
+    ensureSelfUserInfo();
 
     let sysInfo = wx.getSystemInfoSync();
     let pixelRatio = sysInfo.pixelRatio || 2;

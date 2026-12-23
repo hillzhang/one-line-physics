@@ -17,6 +17,10 @@
     {
       "name": "subMediaAssets",
       "root": "subMediaAssets/"
+    },
+    {
+      "name": "subMediaExtra",
+      "root": "subMediaExtra/"
     }
   ]
 }

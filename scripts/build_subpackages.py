@@ -16,6 +16,9 @@ THEME_DIR = os.path.join(BASE_DIR, 'subThemeAssets')
 # 3. 分包 2: 商城棋盘背景与 BGM (~3.2MB ≤ 4MB)
 MEDIA_DIR = os.path.join(BASE_DIR, 'subMediaAssets')
 
+# 4. 分包 3: 扩展商城棋盘背景 (~1.8MB ≤ 4MB)
+EXTRA_MEDIA_DIR = os.path.join(BASE_DIR, 'subMediaExtra')
+
 # 主包素材清单 (启动主页背景、默认棋盘、方块贴图、初始水果主题与短音效)
 CORE_IMAGES = [
     'bg.png',
@@ -30,7 +33,10 @@ CORE_IMAGES = [
     'tile_metal_v7.png',
     'tile_biscuit_v7.png',
     'sprite_fruits.png',
-    'sprite_fruits_2.png'
+    'sprite_fruits_2.png',
+    'ui_icons_shop.png',
+    'ui_icons_home.png',
+    'ui_icons_vfx.png'
 ]
 
 # 进阶主题图集清单
@@ -61,6 +67,14 @@ MEDIA_IMAGES = [
     'game_board_bg_autumn.png',
     'game_board_bg_night.png',
     'game_board_bg_snow.png'
+]
+
+# 扩展商城背景清单
+EXTRA_MEDIA_IMAGES = [
+    'game_board_bg_sakura.png',
+    'game_board_bg_underwater.png',
+    'game_board_bg_lantern.png',
+    'game_board_bg_mushroom.png'
 ]
 
 def compress_image(src_path, dest_path):
@@ -121,7 +135,7 @@ def main():
     print("=== 开始构建小游戏包体架构 (主包核心 + 分包扩展) ===")
     
     # 清理并创建目录
-    for d in [CORE_DIR, THEME_DIR, MEDIA_DIR]:
+    for d in [CORE_DIR, THEME_DIR, MEDIA_DIR, EXTRA_MEDIA_DIR]:
         if os.path.exists(d):
             shutil.rmtree(d)
         os.makedirs(d, exist_ok=True)
@@ -155,22 +169,34 @@ def main():
         if os.path.exists(src):
             compress_image(src, dest)
             
+    print("\n5. 处理分包 3: 扩展商城背景 (subMediaExtra)...")
+    for img in EXTRA_MEDIA_IMAGES:
+        src = os.path.join(ASSETS_DIR, img)
+        dest = os.path.join(EXTRA_MEDIA_DIR, img)
+        if os.path.exists(src):
+            compress_image(src, dest)
+            
     # 微信分包规范：分包必须有 game.js
     with open(os.path.join(THEME_DIR, 'game.js'), 'w') as f:
         f.write('// Subpackage entry for subThemeAssets\n')
     with open(os.path.join(MEDIA_DIR, 'game.js'), 'w') as f:
         f.write('// Subpackage entry for subMediaAssets\n')
+    with open(os.path.join(EXTRA_MEDIA_DIR, 'game.js'), 'w') as f:
+        f.write('// Subpackage entry for subMediaExtra\n')
         
     core_sz = get_dir_size(CORE_DIR) / (1024 * 1024)
     theme_sz = get_dir_size(THEME_DIR) / (1024 * 1024)
     media_sz = get_dir_size(MEDIA_DIR) / (1024 * 1024)
+    extra_media_sz = get_dir_size(EXTRA_MEDIA_DIR) / (1024 * 1024)
     main_code_sz = (os.path.getsize(os.path.join(BASE_DIR, 'dist', 'main.js')) + os.path.getsize(os.path.join(BASE_DIR, 'game.js'))) / (1024 * 1024)
     total_main = core_sz + main_code_sz
-    total_all = total_main + theme_sz + media_sz
+    total_all = total_main + theme_sz + media_sz + extra_media_sz
     
     print("\n=== 包体大小核验 ===")
     print(f"主包总计 (代码+核心素材): {total_main:.2f} MB (限额 4.0 MB) -> {'[合格!]' if total_main <= 4.0 else '[超标!]'}")
     print(f"分包 1 (subThemeAssets) : {theme_sz:.2f} MB (限额 4.0 MB) -> {'[合格!]' if theme_sz <= 4.0 else '[超标!]'}")
+    print(f"分包 2 (subMediaAssets) : {media_sz:.2f} MB (限额 4.0 MB) -> {'[合格!]' if media_sz <= 4.0 else '[超标!]'}")
+    print(f"分包 3 (subMediaExtra)  : {extra_media_sz:.2f} MB (限额 4.0 MB) -> {'[合格!]' if extra_media_sz <= 4.0 else '[超标!]'}")
     print(f"分包 2 (subMediaAssets) : {media_sz:.2f} MB (限额 4.0 MB) -> {'[合格!]' if media_sz <= 4.0 else '[超标!]'}")
     print(f"全小游戏总包体积        : {total_all:.2f} MB (限额 20.0 MB) -> {'[合格!]' if total_all <= 20.0 else '[超标!]'}")
 

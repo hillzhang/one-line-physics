@@ -15,6 +15,7 @@ try {
 const CORE_ASSETS = 'coreAssets/';
 const THEME_ASSETS = 'subThemeAssets/';
 const MEDIA_ASSETS = 'subMediaAssets/';
+const EXTRA_MEDIA_ASSETS = 'subMediaExtra/';
 import { LevelGenerator, TileData } from './core/LevelGenerator';
 import { loadingArtBase64 } from './loadingArtBase64';
 import { cloudSave, PlayerData } from './core/cloudSave';
@@ -58,7 +59,7 @@ function createPremiumLogoContainer() {
     const ropes = new PIXI.Graphics(); ropes.lineStyle(4, 0x4E2914); ropes.moveTo(-25, -25); ropes.lineTo(-15, 0); ropes.moveTo(25, -25); ropes.lineTo(15, 0); signContainer.addChild(ropes);
     const board = new PIXI.Graphics(); board.beginFill(0xCA9C7A); board.lineStyle(4, 0x4E2914); board.drawRoundedRect(-50, -15, 100, 30, 8); board.endFill();
     board.lineStyle(2, 0x8C5A35, 0.5); board.moveTo(-30, -4); board.lineTo(30, -4); board.moveTo(-40, 6); board.lineTo(20, 6); signContainer.addChild(board);
-    const seasonText = new PIXI.Text('S1 赛季', { fontFamily: '"PingFang SC"', fontSize: 14, fill: '#FFFFFF', fontWeight: '900', stroke: '#4E2914', strokeThickness: 4 });
+    const seasonText = new PIXI.Text('S2 赛季', { fontFamily: '"PingFang SC"', fontSize: 14, fill: '#FFFFFF', fontWeight: '900', stroke: '#4E2914', strokeThickness: 4 });
     seasonText.anchor.set(0.5); signContainer.addChild(seasonText);
     titleContainer.addChild(signContainer);
 
@@ -144,6 +145,93 @@ function getGradientTexture(color1: string, color2: string, width: number, heigh
     const tex = PIXI.Texture.from(canvas);
     gradientCache[key] = tex;
     return tex;
+}
+
+// ================= 0.2. 统一视觉组件 (金币 & 3D立体按钮) =================
+function createGoldCoinIcon(radius = 11): PIXI.Container {
+    const coin = new PIXI.Container();
+    const outer = new PIXI.Graphics();
+    outer.beginFill(0xFFC107);
+    outer.lineStyle(Math.max(1.5, radius * 0.16), 0xF57C00, 1);
+    outer.drawCircle(0, 0, radius);
+    outer.endFill();
+
+    const inner = new PIXI.Graphics();
+    inner.beginFill(0xFFE082);
+    inner.drawCircle(0, 0, radius * 0.65);
+    inner.endFill();
+
+    const symbol = new PIXI.Text('$', {
+        fontFamily: 'Arial',
+        fontSize: Math.round(radius * 1.25),
+        fill: '#E65100',
+        fontWeight: '900'
+    });
+    symbol.anchor.set(0.5);
+    coin.addChild(outer, inner, symbol);
+    return coin;
+}
+
+function create3DButton(
+    label: string,
+    width: number,
+    height: number,
+    mainColor: number,
+    shadowColor: number,
+    fontSize = 18
+): {
+    container: PIXI.Container;
+    updateStyle: (newLabel: string, newMainColor: number, newShadowColor: number) => void;
+} {
+    const container = new PIXI.Container();
+    const body = new PIXI.Graphics();
+    const text = new PIXI.Text(label, {
+        fontFamily: '"PingFang SC", sans-serif',
+        fontSize,
+        fill: '#FFFFFF',
+        fontWeight: 'bold'
+    });
+    text.anchor.set(0.5);
+    text.y = -1;
+
+    const draw = (mc: number, sc: number) => {
+        const r = height / 2;
+        const hw = width / 2;
+        const hh = height / 2;
+        body.clear();
+        // 底部立体厚边
+        body.beginFill(sc);
+        body.drawRoundedRect(-hw, -hh + 4, width, height, r);
+        body.endFill();
+        // 按钮主体
+        body.beginFill(mc);
+        body.lineStyle(1.5, 0xFFFFFF, 0.5);
+        body.drawRoundedRect(-hw, -hh, width, height, r);
+        body.endFill();
+        // 顶部高光弧 (无边框)
+        body.lineStyle(0);
+        body.beginFill(0xFFFFFF, 0.22);
+        body.drawRoundedRect(-hw + 12, -hh + 4, width - 24, Math.max(4, height * 0.2), 4);
+        body.endFill();
+    };
+
+    draw(mainColor, shadowColor);
+    container.addChild(body, text);
+    container.interactive = true;
+    container.buttonMode = true;
+    container.on('pointerdown', () => {
+        if (container.interactive) container.scale.set(0.96);
+    });
+    container.on('pointerup', () => container.scale.set(1));
+    container.on('pointerupoutside', () => container.scale.set(1));
+
+    return {
+        container,
+        updateStyle: (newLabel: string, newMainColor: number, newShadowColor: number) => {
+            text.text = newLabel;
+            draw(newMainColor, newShadowColor);
+        }
+    };
 }
 
 // 缓存不同尺寸屏幕常量
@@ -641,6 +729,35 @@ fruitBase.setSize(512, 512);
 const fruitBase2 = PIXI.BaseTexture.from(CORE_ASSETS + 'sprite_fruits_2.png');
 fruitBase2.setSize(512, 512);
 
+const shopIconBase = PIXI.BaseTexture.from(CORE_ASSETS + 'ui_icons_shop.png');
+shopIconBase.setSize(576, 384);
+const homeIconBase = PIXI.BaseTexture.from(CORE_ASSETS + 'ui_icons_home.png');
+homeIconBase.setSize(576, 384);
+const vfxIconBase = PIXI.BaseTexture.from(CORE_ASSETS + 'ui_icons_vfx.png');
+vfxIconBase.setSize(576, 384);
+
+function extract3x2Textures(baseTex: PIXI.BaseTexture): PIXI.Texture[] {
+    const textures: PIXI.Texture[] = [];
+    const cell = 192;
+    for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 3; c++) {
+            textures.push(new PIXI.Texture(baseTex, new PIXI.Rectangle(c * cell, r * cell, cell, cell)));
+        }
+    }
+    return textures;
+}
+const shopIconTextures = extract3x2Textures(shopIconBase);
+const homeIconTextures = extract3x2Textures(homeIconBase);
+const vfxIconTextures = extract3x2Textures(vfxIconBase);
+const VFX_ICON_INDEX: Record<string, number> = {
+    default: 0,
+    star: 1,
+    bubble: 2,
+    confetti: 3,
+    heart: 4,
+    music: 5
+};
+
 function extractGridTextures(baseTex: PIXI.BaseTexture): PIXI.Texture[] {
     const textures: PIXI.Texture[] = [];
     const size = 170.5;
@@ -711,13 +828,22 @@ const SHOP_ITEMS = {
     ],
     bgs: [
         { id: 'auto', name: '关卡自动轮换', price: 0 },
-        { id: 'bg6', name: '护眼静绿(免费)', price: 0 },
-        { id: 'bg7', name: '清爽浅蓝(免费)', price: 0 },
         { id: 'bg1', name: '永久清新草地', price: 100 },
         { id: 'bg2', name: '永久阳光沙滩', price: 100 },
         { id: 'bg3', name: '永久秋日森林', price: 100 },
         { id: 'bg4', name: '永久魔法星空', price: 100 },
-        { id: 'bg5', name: '永久凛冬雪山', price: 100 }
+        { id: 'bg5', name: '永久凛冬雪山', price: 100 },
+        { id: 'bg8', name: '永久樱花庭院', price: 100 },
+        { id: 'bg9', name: '永久梦幻海底', price: 100 },
+        { id: 'bg10', name: '永久江南灯夜', price: 100 },
+        { id: 'bg11', name: '永久精灵蘑菇林', price: 100 },
+        { id: 'bg6', name: '护眼静绿(免费)', price: 0 },
+        { id: 'bg7', name: '清爽浅蓝(免费)', price: 0 },
+        { id: 'bg12', name: '蜜桃甜粉(渐变)', price: 50 },
+        { id: 'bg13', name: '暖阳晚霞(渐变)', price: 50 },
+        { id: 'bg14', name: '香芋微醺(渐变)', price: 50 },
+        { id: 'bg15', name: '抹茶青柠(渐变)', price: 50 },
+        { id: 'bg16', name: '深海静夜(渐变)', price: 100 }
     ],
     vfx: [
         { id: 'default', name: '经典白烟', price: 0 },
@@ -741,14 +867,24 @@ const SHOP_ITEMS = {
 
 // ================= 背景 =================
 const homeBgTexture = PIXI.Texture.from(CORE_ASSETS + 'bg.png');
+const BG_ID_LIST = ['bg1', 'bg2', 'bg3', 'bg4', 'bg5', 'bg6', 'bg7', 'bg8', 'bg9', 'bg10', 'bg11', 'bg12', 'bg13', 'bg14', 'bg15', 'bg16'];
 const themeTextures: PIXI.Texture[] = [
-    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // 清新草地 (默认 - 主包)
-    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // 阳光沙滩 (待分包填充)
-    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // 秋日森林 (待分包填充)
-    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // 魔法星空 (待分包填充)
-    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // 凛冬雪山 (待分包填充)
-    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg_solid_green.png'), // 护眼静绿 (默认 - 主包)
-    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg_solid_blue.png')   // 清爽浅蓝 (默认 - 主包)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // bg1 清新草地 (默认 - 主包)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // bg2 阳光沙滩 (待分包填充)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // bg3 秋日森林 (待分包填充)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // bg4 魔法星空 (待分包填充)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // bg5 凛冬雪山 (待分包填充)
+    getGradientTexture('#EDF7ED', '#CFE8D0', 1024, 1024),        // bg6 护眼静绿 (零体积微渐变)
+    getGradientTexture('#EBF6FD', '#C2E2F8', 1024, 1024),        // bg7 清爽浅蓝 (零体积微渐变)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // bg8 樱花庭院 (待分包填充)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // bg9 梦幻海底 (待分包填充)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // bg10 江南灯夜 (待分包填充)
+    PIXI.Texture.from(CORE_ASSETS + 'game_board_bg.png'),        // bg11 精灵蘑菇林 (待分包填充)
+    getGradientTexture('#FFF0F5', '#FFC1D3', 1024, 1024),        // bg12 蜜桃甜粉
+    getGradientTexture('#FFF3E0', '#FFAB91', 1024, 1024),        // bg13 暖阳晚霞
+    getGradientTexture('#F3E5F5', '#D1C4E9', 1024, 1024),        // bg14 香芋微醺
+    getGradientTexture('#F1F8E9', '#C5E1A5', 1024, 1024),        // bg15 抹茶青柠
+    getGradientTexture('#1E293B', '#0F172A', 1024, 1024)         // bg16 深海静夜
 ];
 
 function loadMediaAssets() {
@@ -765,6 +901,18 @@ function loadMediaAssets() {
         updateGlobalBackground(isGame, lvl);
     }
 }
+
+function loadExtraMediaAssets() {
+    themeTextures[7] = PIXI.Texture.from(EXTRA_MEDIA_ASSETS + 'game_board_bg_sakura.png');
+    themeTextures[8] = PIXI.Texture.from(EXTRA_MEDIA_ASSETS + 'game_board_bg_underwater.png');
+    themeTextures[9] = PIXI.Texture.from(EXTRA_MEDIA_ASSETS + 'game_board_bg_lantern.png');
+    themeTextures[10] = PIXI.Texture.from(EXTRA_MEDIA_ASSETS + 'game_board_bg_mushroom.png');
+    if (typeof updateGlobalBackground === 'function') {
+        const isGame = typeof gameContainer !== 'undefined' && gameContainer && gameContainer.visible;
+        const lvl = typeof currentLevel !== 'undefined' ? currentLevel : (playerData?.level || 1);
+        updateGlobalBackground(isGame, lvl);
+    }
+}
 const bgSprite = new PIXI.Sprite(homeBgTexture);
 const scale = Math.max(screenWidth / 1024, screenHeight / 1024);
 bgSprite.scale.set(scale);
@@ -774,10 +922,17 @@ bgSprite.anchor.set(0.5);
 app.stage.addChild(bgSprite);
 
 // ================= 更新全局背景 =================
+function fitBgSpriteToScreen() {
+    const texW = bgSprite.texture?.width || 1024;
+    const texH = bgSprite.texture?.height || 1024;
+    bgSprite.scale.set(Math.max(screenWidth / texW, screenHeight / texH));
+}
+
 function updateGlobalBackground(isGameActive = false, level = 1) {
     if (!isGameActive) {
         // 首页和商城界面，始终保持固定的主题背景
         bgSprite.texture = homeBgTexture;
+        fitBgSpriteToScreen();
         playBGM(); // 播放首页背景音乐
         return;
     }
@@ -797,13 +952,14 @@ function updateGlobalBackground(isGameActive = false, level = 1) {
         }
         bgSprite.texture = themeTextures[index];
     } else {
-        const bgIndex = ['bg1', 'bg2', 'bg3', 'bg4', 'bg5', 'bg6', 'bg7'].indexOf(equippedBg.id);
+        const bgIndex = BG_ID_LIST.indexOf(equippedBg.id);
         if (bgIndex !== -1 && themeTextures[bgIndex]) {
             bgSprite.texture = themeTextures[bgIndex];
         } else {
             bgSprite.texture = themeTextures[0];
         }
     }
+    fitBgSpriteToScreen();
 }
 
 // ================= 场景容器 =================
@@ -865,6 +1021,39 @@ rankOverlay.on('pointerdown', () => {
 });
 rankContainer.addChild(rankOverlay);
 
+const rankTopY = sysInfo.safeArea ? Math.max(sysInfo.safeArea.top + 50, 90) : 90;
+const rankPanelW = Math.min(screenWidth * 0.92, 370);
+const rankPanelH = screenHeight * 0.72;
+const rankPanelX = (screenWidth - rankPanelW) / 2;
+const rankPanelY = rankTopY + 12;
+
+// 温暖田园奶油排行榜大面板 (置于 sharedSprite 下方)
+const rankPanelBg = new PIXI.Graphics();
+rankPanelBg.beginFill(0x4E342E, 0.25);
+rankPanelBg.drawRoundedRect(rankPanelX + 2, rankPanelY + 6, rankPanelW, rankPanelH, 24);
+rankPanelBg.endFill();
+rankPanelBg.beginFill(0xFFFDF5);
+rankPanelBg.lineStyle(4, 0x8D6E63);
+rankPanelBg.drawRoundedRect(rankPanelX, rankPanelY, rankPanelW, rankPanelH, 24);
+rankPanelBg.endFill();
+rankPanelBg.lineStyle(2, 0xFFE0B2, 0.8);
+rankPanelBg.drawRoundedRect(rankPanelX + 8, rankPanelY + 8, rankPanelW - 16, rankPanelH - 16, 18);
+rankPanelBg.interactive = true; // 拦截面板点击不透穿遮罩
+rankContainer.addChild(rankPanelBg);
+
+// 顶部暖棕木牌标题
+const rankHeaderBg = new PIXI.Graphics();
+rankHeaderBg.beginFill(0x8D6E63);
+rankHeaderBg.lineStyle(2.5, 0xFFFFFF, 0.95);
+rankHeaderBg.drawRoundedRect(screenWidth / 2 - 96, rankPanelY - 20, 192, 40, 20);
+rankHeaderBg.endFill();
+rankContainer.addChild(rankHeaderBg);
+
+const rankHeaderTitle = new PIXI.Text('🏆 好友排行榜', { fontFamily: '"PingFang SC"', fontSize: 18, fill: '#FFFFFF', fontWeight: 'bold' });
+rankHeaderTitle.anchor.set(0.5);
+rankHeaderTitle.position.set(screenWidth / 2, rankPanelY);
+rankContainer.addChild(rankHeaderTitle);
+
 let sharedTexture: PIXI.Texture | null = null;
 if (typeof wx !== 'undefined' && wx.getOpenDataContext) {
     const openDataContext = wx.getOpenDataContext();
@@ -878,44 +1067,42 @@ if (typeof wx !== 'undefined' && wx.getOpenDataContext) {
     sharedSprite.width = screenWidth * 0.9;
     sharedSprite.height = screenHeight * 0.6;
 
-    const rankTopY = sysInfo.safeArea ? Math.max(sysInfo.safeArea.top + 50, 90) : 90;
-    sharedSprite.position.set(screenWidth * 0.05, rankTopY + 110);
+    sharedSprite.position.set(screenWidth * 0.05, rankTopY + 95);
     sharedSprite.interactive = true; // 拦截点击排行榜区域
     rankContainer.addChild(sharedSprite);
 }
-
-const rankTopY = sysInfo.safeArea ? Math.max(sysInfo.safeArea.top + 50, 90) : 90;
 
 // 排行榜控制状态
 let currentRankMode: 'main' | 'daily' = 'main';
 
 const rankTabsContainer = new PIXI.Container();
-rankTabsContainer.position.set(screenWidth / 2, rankTopY);
+rankTabsContainer.position.set(screenWidth / 2, rankPanelY + 46);
 rankTabsContainer.interactive = true; // 拦截点击
 
 // 模式选择 (主线闯关 vs 每日擂台)
 const modeSegmentContainer = new PIXI.Container();
-modeSegmentContainer.position.set(0, 10);
+modeSegmentContainer.position.set(0, 6);
 
 const modeBg = new PIXI.Graphics();
-modeBg.beginFill(0x000000, 0.4);
-modeBg.drawRoundedRect(-110, -18, 220, 36, 18);
+modeBg.beginFill(0xEFEBE9);
+modeBg.lineStyle(1.5, 0xD7CCC8);
+modeBg.drawRoundedRect(-114, -18, 228, 36, 18);
 modeBg.endFill();
 
 const modeSlider = new PIXI.Graphics();
 modeSegmentContainer.addChild(modeBg, modeSlider);
 
 const modeMainTab = new PIXI.Container();
-modeMainTab.position.set(-55, 0);
-const modeMainText = new PIXI.Text('🌟 主线闯关', { fontFamily: '"PingFang SC"', fontSize: 14, fill: '#FFFFFF', fontWeight: 'bold' });
+modeMainTab.position.set(-56, 0);
+const modeMainText = new PIXI.Text('🌟 主线闯关', { fontFamily: '"PingFang SC"', fontSize: 13, fill: '#FFFFFF', fontWeight: 'bold' });
 modeMainText.anchor.set(0.5);
 modeMainTab.addChild(modeMainText);
 modeMainTab.interactive = true;
 modeMainTab.buttonMode = true;
 
 const modeDailyTab = new PIXI.Container();
-modeDailyTab.position.set(55, 0);
-const modeDailyText = new PIXI.Text('🔥 每日擂台', { fontFamily: '"PingFang SC"', fontSize: 14, fill: '#FFFFFF', fontWeight: 'bold' });
+modeDailyTab.position.set(56, 0);
+const modeDailyText = new PIXI.Text('🔥 每日擂台', { fontFamily: '"PingFang SC"', fontSize: 13, fill: '#6D4C41', fontWeight: 'bold' });
 modeDailyText.anchor.set(0.5);
 modeDailyTab.addChild(modeDailyText);
 modeDailyTab.interactive = true;
@@ -936,11 +1123,15 @@ const updateRankUI = () => {
     // 更新模式滑块
     modeSlider.clear();
     if (currentRankMode === 'main') {
-        modeSlider.beginFill(0xF59E0B, 0.9);
-        modeSlider.drawRoundedRect(-106, -14, 106, 28, 14);
+        modeSlider.beginFill(0xF59E0B);
+        modeSlider.drawRoundedRect(-110, -14, 108, 28, 14);
+        modeMainText.style.fill = '#FFFFFF';
+        modeDailyText.style.fill = '#6D4C41';
     } else {
-        modeSlider.beginFill(0x8B5CF6, 0.9);
-        modeSlider.drawRoundedRect(0, -14, 106, 28, 14);
+        modeSlider.beginFill(0xEC4899);
+        modeSlider.drawRoundedRect(2, -14, 108, 28, 14);
+        modeMainText.style.fill = '#6D4C41';
+        modeDailyText.style.fill = '#FFFFFF';
     }
     modeSlider.endFill();
 
@@ -953,7 +1144,8 @@ const updateRankUI = () => {
                 type: 'showLeaderboard',
                 scoreKey: 'score',
                 formatType: 'level',
-                title: '🏆 微信好友 · 主线榜'
+                title: '🏆 微信好友 · 主线榜',
+                myLevel: playerData.level || 1
             });
         } else {
             dateSelectorContainer.visible = true;
@@ -970,11 +1162,11 @@ modeDailyTab.on('touchstart', () => { currentRankMode = 'daily'; updateRankUI();
 
 let dailyRankOffset = 0;
 const dateSelectorContainer = new PIXI.Container();
-dateSelectorContainer.position.set(screenWidth / 2, rankTopY + 110);
+dateSelectorContainer.position.set(screenWidth / 2, rankTopY + 100);
 
 const prevBtn = new PIXI.Container();
 prevBtn.position.set(-80, 0);
-const prevBtnText = new PIXI.Text('<', { fontFamily: '"PingFang SC"', fontSize: 20, fill: '#FFFFFF', fontWeight: 'bold' });
+const prevBtnText = new PIXI.Text('<', { fontFamily: '"PingFang SC"', fontSize: 20, fill: '#8D6E63', fontWeight: 'bold' });
 prevBtnText.anchor.set(0.5);
 prevBtn.addChild(prevBtnText);
 prevBtn.interactive = true;
@@ -983,7 +1175,7 @@ prevBtn.hitArea = new PIXI.Rectangle(-25, -25, 50, 50); // 扩大点击区域，
 
 const nextBtn = new PIXI.Container();
 nextBtn.position.set(80, 0);
-const nextBtnText = new PIXI.Text('>', { fontFamily: '"PingFang SC"', fontSize: 20, fill: '#FFFFFF', fontWeight: 'bold' });
+const nextBtnText = new PIXI.Text('>', { fontFamily: '"PingFang SC"', fontSize: 20, fill: '#8D6E63', fontWeight: 'bold' });
 nextBtnText.anchor.set(0.5);
 nextBtn.addChild(nextBtnText);
 nextBtn.interactive = true;
@@ -992,10 +1184,11 @@ nextBtn.hitArea = new PIXI.Rectangle(-25, -25, 50, 50); // 扩大点击区域
 
 const dateLabelBtn = new PIXI.Container();
 const dateLabelBg = new PIXI.Graphics();
-dateLabelBg.beginFill(0xFFFFFF, 0.2);
-dateLabelBg.drawRoundedRect(-40, -15, 80, 30, 10);
+dateLabelBg.beginFill(0xFFF3CD);
+dateLabelBg.lineStyle(1.5, 0xF59E0B, 0.7);
+dateLabelBg.drawRoundedRect(-42, -15, 84, 30, 15);
 dateLabelBg.endFill();
-const dateLabelText = new PIXI.Text('今天', { fontFamily: '"PingFang SC"', fontSize: 16, fill: '#FFFFFF', fontWeight: 'bold' });
+const dateLabelText = new PIXI.Text('今天', { fontFamily: '"PingFang SC"', fontSize: 15, fill: '#5D4037', fontWeight: 'bold' });
 dateLabelText.anchor.set(0.5);
 dateLabelBtn.addChild(dateLabelBg, dateLabelText);
 dateLabelBtn.interactive = true;
@@ -1021,13 +1214,13 @@ const dpPanel = new PIXI.Container();
 dpPanel.position.set(screenWidth / 2, screenHeight / 2);
 dpPanel.interactive = true; // 拦截点击
 const dpBg = new PIXI.Graphics();
-dpBg.beginFill(0x1F2937);
-dpBg.lineStyle(2, 0x8B5CF6);
-dpBg.drawRoundedRect(-160, -200, 320, 400, 16);
+dpBg.beginFill(0xFFFDF5);
+dpBg.lineStyle(3, 0x8D6E63);
+dpBg.drawRoundedRect(-160, -200, 320, 400, 20);
 dpBg.endFill();
 dpPanel.addChild(dpBg);
 
-const dpTitle = new PIXI.Text('选择历史日期', { fontFamily: '"PingFang SC"', fontSize: 20, fill: '#FFFFFF', fontWeight: 'bold' });
+const dpTitle = new PIXI.Text('选择历史日期', { fontFamily: '"PingFang SC"', fontSize: 18, fill: '#5D4037', fontWeight: 'bold' });
 dpTitle.anchor.set(0.5);
 dpTitle.position.set(0, -170);
 dpPanel.addChild(dpTitle);
@@ -1045,11 +1238,12 @@ for (let i = 0; i < 30; i++) {
     cell.position.set(col * 55 + 25, row * 50 + 15);
 
     const cellBg = new PIXI.Graphics();
-    cellBg.beginFill(0x374151);
+    cellBg.beginFill(0xFFF3CD);
+    cellBg.lineStyle(1, 0xF59E0B, 0.5);
     cellBg.drawRoundedRect(-25, -15, 50, 30, 8);
     cellBg.endFill();
 
-    const cellText = new PIXI.Text(info.label, { fontFamily: '"PingFang SC"', fontSize: 12, fill: '#FFFFFF' });
+    const cellText = new PIXI.Text(info.label, { fontFamily: '"PingFang SC"', fontSize: 12, fill: '#5D4037', fontWeight: 'bold' });
     cellText.anchor.set(0.5);
 
     cell.addChild(cellBg, cellText);
@@ -1081,7 +1275,8 @@ const updateDateSelector = () => {
             type: 'showLeaderboard',
             scoreKey: info.key,
             formatType: 'time',
-            title: `🏆 好友 · ${info.label}排行榜`
+            title: `🏆 好友 · ${info.label}排行榜`,
+            myLevel: playerData.level || 1
         });
     }
 };
@@ -1090,20 +1285,21 @@ prevBtn.on('pointerdown', () => { if (dailyRankOffset > -29) { dailyRankOffset--
 
 nextBtn.on('pointerdown', () => { if (dailyRankOffset < 0) { dailyRankOffset++; updateDateSelector(); } });
 
-// 排行榜关闭按钮
+// 排行榜右上角统一圆形关闭按钮
 const closeRankBtn = new PIXI.Container();
-closeRankBtn.position.set(screenWidth / 2, screenHeight * 0.88);
+closeRankBtn.position.set(rankPanelX + rankPanelW - 6, rankPanelY + 6);
 
 const crBg = new PIXI.Graphics();
-crBg.beginFill(0x81C784); // Green
-crBg.lineStyle(2, 0xFFFFFF, 0.8);
-crBg.drawRoundedRect(-60, -20, 120, 40, 20);
+crBg.beginFill(0xEF4444);
+crBg.lineStyle(2.5, 0xFFFFFF, 1);
+crBg.drawCircle(0, 0, 17);
 crBg.endFill();
 
-const crText = new PIXI.Text('关闭', {
-    fontFamily: '"PingFang SC"', fontSize: 16, fill: '#FFFFFF', fontWeight: 'bold'
+const crText = new PIXI.Text('×', {
+    fontFamily: 'Arial', fontSize: 22, fill: '#FFFFFF', fontWeight: 'bold'
 });
 crText.anchor.set(0.5);
+crText.y = -1;
 
 closeRankBtn.addChild(crBg, crText);
 closeRankBtn.interactive = true;
@@ -1160,25 +1356,47 @@ checkInPanel.interactive = true; // 拦截点击
 checkInContainer.addChild(checkInPanel);
 
 const checkInBg = new PIXI.Graphics();
-checkInBg.beginFill(0xFFFAF0);
-checkInBg.lineStyle(4, 0xF59E0B);
-checkInBg.drawRoundedRect(-160, -220, 320, 440, 20);
+// 外部柔光投影
+checkInBg.beginFill(0x4E342E, 0.25);
+checkInBg.drawRoundedRect(-162, -218, 328, 444, 24);
 checkInBg.endFill();
+// 奶油白主面板 + 暖棕/琥珀双层边框
+checkInBg.beginFill(0xFFFDF5);
+checkInBg.lineStyle(4, 0xD97706);
+checkInBg.drawRoundedRect(-164, -224, 328, 444, 24);
+checkInBg.endFill();
+checkInBg.lineStyle(2, 0xFFE0B2, 0.8);
+checkInBg.drawRoundedRect(-156, -216, 312, 428, 18);
 checkInPanel.addChild(checkInBg);
 
-const checkInTitle = new PIXI.Text('每日签到', { fontFamily: '"PingFang SC"', fontSize: 24, fill: '#D97706', fontWeight: 'bold' });
+// 顶部暖棕木牌标题条
+const checkInHeaderBg = new PIXI.Graphics();
+checkInHeaderBg.beginFill(0x8D6E63);
+checkInHeaderBg.lineStyle(2.5, 0xFFFFFF, 0.95);
+checkInHeaderBg.drawRoundedRect(-96, -242, 192, 40, 20);
+checkInHeaderBg.endFill();
+checkInPanel.addChild(checkInHeaderBg);
+
+const checkInTitle = new PIXI.Text('每日签到', { fontFamily: '"PingFang SC"', fontSize: 20, fill: '#FFFFFF', fontWeight: 'bold' });
 checkInTitle.anchor.set(0.5);
-checkInTitle.position.set(0, -180);
+checkInTitle.position.set(0, -222);
 checkInPanel.addChild(checkInTitle);
+
+const checkInSubTitle = new PIXI.Text('连续签到 7 天赢取丰厚金币好礼', { fontFamily: '"PingFang SC"', fontSize: 12, fill: '#8D6E63' });
+checkInSubTitle.anchor.set(0.5);
+checkInSubTitle.position.set(0, -172);
+checkInPanel.addChild(checkInSubTitle);
 
 const checkInCloseBtn = new PIXI.Container();
 checkInCloseBtn.position.set(160, -220);
 const ciCloseBg = new PIXI.Graphics();
 ciCloseBg.beginFill(0xEF4444);
-ciCloseBg.drawCircle(0, 0, 16);
+ciCloseBg.lineStyle(2.5, 0xFFFFFF, 1);
+ciCloseBg.drawCircle(0, 0, 17);
 ciCloseBg.endFill();
-const ciCloseText = new PIXI.Text('×', { fontFamily: 'Arial', fontSize: 20, fill: '#FFFFFF', fontWeight: 'bold' });
+const ciCloseText = new PIXI.Text('×', { fontFamily: 'Arial', fontSize: 22, fill: '#FFFFFF', fontWeight: 'bold' });
 ciCloseText.anchor.set(0.5);
+ciCloseText.y = -1;
 checkInCloseBtn.addChild(ciCloseBg, ciCloseText);
 checkInCloseBtn.interactive = true;
 checkInCloseBtn.buttonMode = true;
@@ -1189,53 +1407,43 @@ checkInPanel.addChild(checkInCloseBtn);
 
 const checkInRewards = [50, 100, 150, 200, 250, 300, 500];
 const checkInCards: PIXI.Container[] = [];
-let btnClaimCheckIn: PIXI.Container;
-let txtClaimCheckIn: PIXI.Text;
 
 for (let i = 0; i < 7; i++) {
     const card = new PIXI.Container();
-    // 4列 + 3列 布局
+    // 4列 + 3列 居中布局
     const row = i < 4 ? 0 : 1;
     const col = i < 4 ? i : i - 4;
-    const startX = row === 0 ? -105 : -70;
-    const spacingX = 70;
-    card.position.set(startX + col * spacingX, -100 + row * 90);
+    const startX = row === 0 ? -108 : -72;
+    const spacingX = 72;
+    card.position.set(startX + col * spacingX, -104 + row * 94);
 
     const cBg = new PIXI.Graphics();
-    // 初始状态稍后在 updateCheckInUI 中刷新
-    cBg.beginFill(0xFDE68A);
-    cBg.drawRoundedRect(-30, -35, 60, 70, 10);
-    cBg.endFill();
-
-    const dText = new PIXI.Text(`第${i + 1}天`, { fontFamily: '"PingFang SC"', fontSize: 12, fill: '#92400E' });
+    const dText = new PIXI.Text(`第${i + 1}天`, { fontFamily: '"PingFang SC"', fontSize: 11, fill: '#8D6E63', fontWeight: 'bold' });
     dText.anchor.set(0.5);
-    dText.position.set(0, -20);
+    dText.position.set(0, -24);
 
-    const icon = new PIXI.Text('🪙', { fontSize: 20 });
-    icon.anchor.set(0.5);
-    icon.position.set(0, 0);
+    const coinIcon = createGoldCoinIcon(12);
+    coinIcon.position.set(0, -1);
 
-    const amt = new PIXI.Text(`+${checkInRewards[i]}`, { fontFamily: '"PingFang SC"', fontSize: 14, fill: '#D97706', fontWeight: 'bold' });
+    const amt = new PIXI.Text(`+${checkInRewards[i]}`, { fontFamily: '"PingFang SC"', fontSize: 13, fill: '#D97706', fontWeight: '900' });
     amt.anchor.set(0.5);
-    amt.position.set(0, 20);
+    amt.position.set(0, 23);
 
-    card.addChild(cBg, dText, icon, amt);
+    const checkMark = new PIXI.Text('✔', { fontFamily: 'Arial', fontSize: 12, fill: '#10B981', fontWeight: 'bold' });
+    checkMark.name = 'checkMark';
+    checkMark.anchor.set(0.5);
+    checkMark.position.set(22, -26);
+    checkMark.visible = false;
+
+    card.addChild(cBg, dText, coinIcon, amt, checkMark);
     checkInCards.push(card);
     checkInPanel.addChild(card);
 }
 
-// 领取按钮
-btnClaimCheckIn = new PIXI.Container();
-btnClaimCheckIn.position.set(0, 150);
-const claimBg = new PIXI.Graphics();
-claimBg.beginFill(0x10B981);
-claimBg.drawRoundedRect(-70, -25, 140, 50, 25);
-claimBg.endFill();
-txtClaimCheckIn = new PIXI.Text('点击签到', { fontFamily: '"PingFang SC"', fontSize: 18, fill: '#FFFFFF', fontWeight: 'bold' });
-txtClaimCheckIn.anchor.set(0.5);
-btnClaimCheckIn.addChild(claimBg, txtClaimCheckIn);
-btnClaimCheckIn.interactive = true;
-btnClaimCheckIn.buttonMode = true;
+// 3D 立体领取按钮
+const claimBtnControl = create3DButton('点击签到', 168, 48, 0x10B981, 0x059669, 18);
+const btnClaimCheckIn = claimBtnControl.container;
+btnClaimCheckIn.position.set(0, 134);
 checkInPanel.addChild(btnClaimCheckIn);
 
 let canCheckInToday = false;
@@ -1258,43 +1466,50 @@ const updateCheckInUI = () => {
 
     checkInCards.forEach((card, i) => {
         const bg = card.children[0] as PIXI.Graphics;
+        const dayTxt = card.children[1] as PIXI.Text;
+        const amtTxt = card.children[3] as PIXI.Text;
+        const checkMark = card.getChildByName('checkMark') as PIXI.Text;
         bg.clear();
 
         if (i < currentStreak) {
-            // 已经领取过
-            bg.beginFill(0xD1D5DB); // 灰色
-            bg.drawRoundedRect(-30, -35, 60, 70, 10);
+            // 已领取：柔和浅灰绿 + ✔
+            bg.beginFill(0xE8F5E9);
+            bg.lineStyle(1.5, 0xA5D6A7);
+            bg.drawRoundedRect(-31, -38, 62, 76, 12);
             bg.endFill();
-            card.alpha = 0.6;
+            dayTxt.style.fill = '#6B7280';
+            amtTxt.style.fill = '#10B981';
+            if (checkMark) checkMark.visible = true;
+            card.alpha = 0.78;
         } else if (i === currentStreak && canCheckInToday) {
-            // 今天可领取
-            bg.beginFill(0x10B981); // 绿色高亮
-            bg.drawRoundedRect(-30, -35, 60, 70, 10);
+            // 今日可领取：琥珀金粗边框 + 暖鹅黄高亮底
+            bg.beginFill(0xFFF3CD);
+            bg.lineStyle(2.5, 0xF59E0B);
+            bg.drawRoundedRect(-31, -38, 62, 76, 12);
             bg.endFill();
+            dayTxt.style.fill = '#B45309';
+            amtTxt.style.fill = '#D97706';
+            if (checkMark) checkMark.visible = false;
             card.alpha = 1.0;
         } else {
-            // 还没到
-            bg.beginFill(0xFDE68A); // 默认黄
-            bg.drawRoundedRect(-30, -35, 60, 70, 10);
+            // 尚未解锁：浅奶油底
+            bg.beginFill(0xFFF8E1);
+            bg.lineStyle(1.5, 0xFFE0B2);
+            bg.drawRoundedRect(-31, -38, 62, 76, 12);
             bg.endFill();
+            dayTxt.style.fill = '#8D6E63';
+            amtTxt.style.fill = '#D97706';
+            if (checkMark) checkMark.visible = false;
             card.alpha = 1.0;
         }
     });
 
     if (!canCheckInToday) {
-        claimBg.clear();
-        claimBg.beginFill(0x9CA3AF);
-        claimBg.drawRoundedRect(-70, -25, 140, 50, 25);
-        claimBg.endFill();
-        txtClaimCheckIn.text = '今日已签到';
+        claimBtnControl.updateStyle('今日已签到', 0x9CA3AF, 0x6B7280);
         btnClaimCheckIn.interactive = false;
         btnClaimCheckIn.buttonMode = false;
     } else {
-        claimBg.clear();
-        claimBg.beginFill(0x10B981);
-        claimBg.drawRoundedRect(-70, -25, 140, 50, 25);
-        claimBg.endFill();
-        txtClaimCheckIn.text = '点击签到';
+        claimBtnControl.updateStyle('点击签到', 0x10B981, 0x059669);
         btnClaimCheckIn.interactive = true;
         btnClaimCheckIn.buttonMode = true;
     }
@@ -1347,9 +1562,11 @@ gcTitleText.anchor.set(0.5);
 gcTitleText.position.set(0, -160);
 gameClubPanel.addChild(gcTitleText);
 
-// 中心大图标
-const gcIconText = new PIXI.Text('💬', { fontSize: 80 });
+// 中心大图标 (3D 粘土聊天气泡)
+const gcIconText = new PIXI.Sprite(homeIconTextures[3]);
 gcIconText.anchor.set(0.5);
+gcIconText.width = 88;
+gcIconText.height = 88;
 gcIconText.position.set(0, -60);
 gameClubPanel.addChild(gcIconText);
 // 添加呼吸动画
@@ -1530,7 +1747,7 @@ dsBg.endFill();
 dsPanel.addChild(dsBg);
 
 // 核心标题 (2倍渲染，缩放0.5解决模糊)
-const dsTitleText = new PIXI.Text('🎁 每日免费豪礼', { fontFamily: '"PingFang SC"', fontSize: 52, fill: '#D97706', fontWeight: 'bold' });
+const dsTitleText = new PIXI.Text('每日免费豪礼', { fontFamily: '"PingFang SC"', fontSize: 52, fill: '#D97706', fontWeight: 'bold' });
 dsTitleText.anchor.set(0.5);
 dsTitleText.position.set(0, -170);
 dsTitleText.scale.set(0.5);
@@ -1560,7 +1777,6 @@ dsPanel.addChild(dsDesc);
 // 高光奖励展示
 const dsRewardContainer = new PIXI.Container();
 dsRewardContainer.y = -30; // Move up even more
-const dsIcons = ['🔙', '📤', '🔀'];
 const dsNames = ['撤回道具', '移出道具', '洗牌道具'];
 const dsCards: { card: PIXI.Container, glow: PIXI.Graphics }[] = [];
 
@@ -1615,15 +1831,12 @@ for (let i = 0; i < 3; i++) {
     glow.endFill();
     iconContainer.addChild(glow);
 
-    // 6. Emoji
-    const previewText = new PIXI.Text(dsIcons[i], { fontSize: 72 });
-    previewText.anchor.set(0.5);
-    previewText.scale.set(0.5);
-    previewText.style.dropShadow = true;
-    previewText.style.dropShadowDistance = 2;
-    previewText.style.dropShadowBlur = 2;
-    previewText.style.dropShadowAlpha = 0.2;
-    iconContainer.addChild(previewText);
+    // 6. 3D 粘土道具图标
+    const previewSprite = new PIXI.Sprite(shopIconTextures[i]);
+    previewSprite.anchor.set(0.5);
+    previewSprite.width = 44;
+    previewSprite.height = 44;
+    iconContainer.addChild(previewSprite);
     content.addChild(iconContainer);
 
     // 7. Top Badge (Name)
@@ -1874,8 +2087,10 @@ function initHomeScreen() {
     giftBg.drawCircle(0, 0, 22);
     giftBg.endFill();
 
-    const giftIcon = new PIXI.Text('🎁', { fontSize: 22 });
+    const giftIcon = new PIXI.Sprite(shopIconTextures[3]);
     giftIcon.anchor.set(0.5);
+    giftIcon.width = 28;
+    giftIcon.height = 28;
     giftIcon.position.set(0, -6);
 
     const giftLabelBg = new PIXI.Graphics();
@@ -2305,16 +2520,16 @@ function initHomeScreen() {
     const gap = 90;
 
     const sideBtnConfig = [
-        { text: '每日签到', icon: '🎁', x: 50, y: baseY - gap },
-        { text: '排行榜', icon: '🏆', x: 50, y: baseY },
-        { text: '玩法帮助', icon: '❓', x: 50, y: baseY + gap },
-        { text: '游戏圈', icon: '💬', x: screenWidth - 50, y: baseY - gap },
-        { text: '皮肤商店', icon: '🎨', x: screenWidth - 50, y: baseY },
-        { text: '道具商店', icon: '🎒', x: screenWidth - 50, y: baseY + gap },
+        { text: '每日签到', tex: homeIconTextures[0], x: 50, y: baseY - gap },
+        { text: '排行榜', tex: homeIconTextures[1], x: 50, y: baseY },
+        { text: '玩法帮助', tex: homeIconTextures[2], x: 50, y: baseY + gap },
+        { text: '游戏圈', tex: homeIconTextures[3], x: screenWidth - 50, y: baseY - gap },
+        { text: '皮肤商店', tex: homeIconTextures[4], x: screenWidth - 50, y: baseY },
+        { text: '道具商店', tex: homeIconTextures[5], x: screenWidth - 50, y: baseY + gap },
     ];
 
     sideBtnConfig.forEach(cfg => {
-        const btn = createSideButton(cfg.text, cfg.icon);
+        const btn = createSideButton(cfg.text, cfg.tex);
         btn.x = cfg.x;
         btn.y = cfg.y;
 
@@ -2440,7 +2655,7 @@ function initHomeScreen() {
     pvpBtn.on('touchstart', startDaily);
 }
 
-function createSideButton(textStr: string, emoji: string) {
+function createSideButton(textStr: string, iconTex: PIXI.Texture) {
     const btn = new PIXI.Container();
     const bg = new PIXI.Graphics();
 
@@ -2456,9 +2671,11 @@ function createSideButton(textStr: string, emoji: string) {
     bg.drawRoundedRect(-35, -35, 70, 70, 15);
     bg.endFill();
 
-    const iconText = new PIXI.Text(emoji, { fontSize: 28 });
-    iconText.anchor.set(0.5);
-    iconText.y = -10;
+    const iconSprite = new PIXI.Sprite(iconTex);
+    iconSprite.anchor.set(0.5);
+    iconSprite.width = 40;
+    iconSprite.height = 40;
+    iconSprite.y = -10;
 
     const label = new PIXI.Text(textStr, {
         fontFamily: '"PingFang SC"', fontSize: 12, fill: '#FFFFFF', fontWeight: 'bold',
@@ -2467,7 +2684,7 @@ function createSideButton(textStr: string, emoji: string) {
     label.anchor.set(0.5);
     label.y = 20;
 
-    btn.addChild(bg, iconText, label);
+    btn.addChild(bg, iconSprite, label);
     btn.interactive = true;
     btn.buttonMode = true;
 
@@ -2581,15 +2798,14 @@ function openShopScreen(type: 'skin' | 'props' = 'skin', tab?: string) {
 function createShopCard(item: any, category: string, isUnlocked: boolean, isEquipped: boolean, cardW: number, cardH: number): PIXI.Container {
     const card = new PIXI.Container();
 
-    // 1. Base & Border
+    // 1. Base & Border (立体暖棕投影 + 净白圆角卡)
     const base = new PIXI.Graphics();
-
-    // Soft elegant shadow
-    base.beginFill(0x000000, 0.08);
-    base.drawRoundedRect(0, 4, cardW, cardH, 20);
+    base.beginFill(0x8D6E63, 0.22);
+    base.drawRoundedRect(1, 5, cardW, cardH, 20);
     base.endFill();
 
     base.beginFill(0xFFFFFF);
+    base.lineStyle(1.5, 0xE6D8CE, 0.9);
     base.drawRoundedRect(0, 0, cardW, cardH, 20);
     base.endFill();
     card.addChild(base);
@@ -2606,14 +2822,8 @@ function createShopCard(item: any, category: string, isUnlocked: boolean, isEqui
 
     // -- Draw Category Specific Background --
     if (category === 'bgs') {
-        let tex = homeBgTexture;
-        if (item.id === 'bg1') tex = themeTextures[0];
-        if (item.id === 'bg2') tex = themeTextures[1];
-        if (item.id === 'bg3') tex = themeTextures[2];
-        if (item.id === 'bg4') tex = themeTextures[3];
-        if (item.id === 'bg5') tex = themeTextures[4];
-        if (item.id === 'bg6') tex = themeTextures[5];
-        if (item.id === 'bg7') tex = themeTextures[6];
+        const bgIdx = BG_ID_LIST.indexOf(item.id);
+        const tex = (bgIdx !== -1 && themeTextures[bgIdx]) ? themeTextures[bgIdx] : homeBgTexture;
 
         const sprite = new PIXI.Sprite(tex);
         sprite.anchor.set(0.5);
@@ -2621,6 +2831,16 @@ function createShopCard(item: any, category: string, isUnlocked: boolean, isEqui
         const scale = Math.max(cardW / sprite.texture.width, cardH / sprite.texture.height);
         sprite.scale.set(scale);
         content.addChild(sprite);
+
+        const GRADIENT_BG_META: Record<string, { accent: number; badge: string; badgeColor: string; gridFill: number; gridAlpha: number }> = {
+            bg6:  { accent: 0x66BB6A, badge: '🌿 护眼', badgeColor: '#2E7D32', gridFill: 0xFFFFFF, gridAlpha: 0.48 },
+            bg7:  { accent: 0x42A5F5, badge: '💧 清爽', badgeColor: '#1565C0', gridFill: 0xFFFFFF, gridAlpha: 0.48 },
+            bg12: { accent: 0xEC407A, badge: '🍑 甜粉', badgeColor: '#AD1457', gridFill: 0xFFFFFF, gridAlpha: 0.50 },
+            bg13: { accent: 0xFF7043, badge: '🌅 晚霞', badgeColor: '#D84315', gridFill: 0xFFFFFF, gridAlpha: 0.50 },
+            bg14: { accent: 0xAB47BC, badge: '🍇 香芋', badgeColor: '#6A1B9A', gridFill: 0xFFFFFF, gridAlpha: 0.50 },
+            bg15: { accent: 0x8BC34A, badge: '🍵 抹茶', badgeColor: '#33691E', gridFill: 0xFFFFFF, gridAlpha: 0.50 },
+            bg16: { accent: 0x38BDF8, badge: '🌙 静夜', badgeColor: '#BAE6FD', gridFill: 0xFFFFFF, gridAlpha: 0.16 }
+        };
 
         if (item.id === 'auto') {
             const autoTag = new PIXI.Container();
@@ -2636,6 +2856,26 @@ function createShopCard(item: any, category: string, isUnlocked: boolean, isEqui
             tagText.anchor.set(0.5);
             autoTag.addChild(tagBg, tagText);
             content.addChild(autoTag);
+        } else if (GRADIENT_BG_META[item.id]) {
+            const meta = GRADIENT_BG_META[item.id];
+            // 为纯色/渐变背景卡片增加迷你棋盘剪影与主题角标，消除空白感
+            const deco = new PIXI.Graphics();
+            deco.beginFill(meta.gridFill, meta.gridAlpha);
+            deco.lineStyle(1.5, meta.accent, 0.4);
+            for (let r = 0; r < 2; r++) {
+                for (let c = 0; c < 2; c++) {
+                    deco.drawRoundedRect(cardW / 2 - 34 + c * 36, cardH / 2 - 44 + r * 36, 32, 32, 8);
+                }
+            }
+            deco.endFill();
+            content.addChild(deco);
+
+            const decoBadge = new PIXI.Text(meta.badge, {
+                fontFamily: '"PingFang SC", sans-serif', fontSize: 12, fill: meta.badgeColor, fontWeight: 'bold'
+            });
+            decoBadge.anchor.set(0.5);
+            decoBadge.position.set(cardW / 2, cardH / 2 + 40);
+            content.addChild(decoBadge);
         }
     } else {
         const gradients: any = {
@@ -2646,7 +2886,17 @@ function createShopCard(item: any, category: string, isUnlocked: boolean, isEqui
             props: ['#FFF8E1', '#FFECB3'],
             coins: ['#FFF3E0', '#FFE082']
         };
-        const [c1, c2] = gradients[category] || ['#F5F5F5', '#E0E0E0'];
+        const VFX_CARD_GRADIENTS: Record<string, [string, string]> = {
+            default: ['#EBF6FF', '#CFE8FF'],
+            star: ['#FFF9E6', '#FFE6A3'],
+            bubble: ['#E6FAFF', '#C4F0F9'],
+            confetti: ['#F8ECFF', '#E8CEFF'],
+            heart: ['#FFF0F5', '#FFD1E1'],
+            music: ['#EEF2FF', '#D5DDFD']
+        };
+        const [c1, c2] = (category === 'vfx' && VFX_CARD_GRADIENTS[item.id])
+            ? VFX_CARD_GRADIENTS[item.id]
+            : (gradients[category] || ['#F5F5F5', '#E0E0E0']);
         const bgTex = getGradientTexture(c1, c2, cardW, cardH);
         const bg = new PIXI.Sprite(bgTex);
         content.addChild(bg);
@@ -2659,8 +2909,8 @@ function createShopCard(item: any, category: string, isUnlocked: boolean, isEqui
 
         // draw icon in center
         if (category === 'tiles') {
-            // 渲染对应的砖块示例，传入 item 作为 themeOverride
-            const tilePreview = createTileGraphics({ id: 1, type: 1, z: 1, x: 0, y: 0, isLocked: false, isFrozen: false }, item);
+            // 渲染对应的砖块示例，传入 item 作为 themeOverride，isPreview = true 禁用局内点击事件
+            const tilePreview = createTileGraphics({ id: 1, type: 1, z: 1, x: 0, y: 0, isLocked: false, isFrozen: false }, item, true);
             tilePreview.x = cardW / 2;
             tilePreview.y = cardH / 2 - 10;
             tilePreview.scale.set(1.8); // 放大预览
@@ -2681,18 +2931,26 @@ function createShopCard(item: any, category: string, isUnlocked: boolean, isEqui
             previewContainer.position.set(cardW / 2, cardH / 2 - 10);
             content.addChild(previewContainer);
         } else if (category === 'vfx') {
-            const emojis: any = {
-                'default': '💨',
-                'star': '✨',
-                'bubble': '🫧',
-                'confetti': '🎉',
-                'heart': '💖',
-                'music': '🎵'
-            };
-            const previewText = new PIXI.Text(emojis[item.id] || '✨', { fontSize: 45 });
-            previewText.anchor.set(0.5);
-            previewText.position.set(cardW / 2, cardH / 2 - 10);
-            content.addChild(previewText);
+            const vfxContainer = new PIXI.Container();
+            vfxContainer.position.set(cardW / 2, cardH / 2 - 10);
+
+            // 点缀几颗轻盈的白色星点，去除生硬的纯白圆底
+            const sparkles = new PIXI.Graphics();
+            sparkles.beginFill(0xFFFFFF, 0.72);
+            sparkles.drawCircle(-40, -34, 3);
+            sparkles.drawCircle(42, -26, 2.2);
+            sparkles.drawCircle(-34, 32, 2);
+            sparkles.drawCircle(38, 30, 3);
+            sparkles.endFill();
+            vfxContainer.addChild(sparkles);
+
+            const vfxIdx = VFX_ICON_INDEX[item.id] ?? 1;
+            const vfxSprite = new PIXI.Sprite(vfxIconTextures[vfxIdx]);
+            vfxSprite.anchor.set(0.5);
+            vfxSprite.width = 82;
+            vfxSprite.height = 82;
+            vfxContainer.addChild(vfxSprite);
+            content.addChild(vfxContainer);
         } else if (category === 'props' || category === 'coins') {
             const iconContainer = new PIXI.Container();
             iconContainer.position.set(cardW / 2, cardH / 2 - 12);
@@ -2711,24 +2969,23 @@ function createShopCard(item: any, category: string, isUnlocked: boolean, isEqui
             glow.endFill();
             iconContainer.addChild(glow);
 
-            let emojiStr = '🎁';
-            if (category === 'props') {
-                const emojis: any = { 'undo': '🔙', 'extract': '📤', 'shuffle': '🔀', 'bundle': '🎁' };
-                emojiStr = emojis[item.id] || '🎁';
-            } else {
-                const emojis: any = { 'ad': '📺', 'share': '🤝' };
-                emojiStr = emojis[item.id] || '🪙';
+            const shopIconIdxMap: Record<string, number> = {
+                undo: 0,
+                extract: 1,
+                shuffle: 2,
+                bundle: 3,
+                ad: 4,
+                share: 5
+            };
+            const iconIdx = shopIconIdxMap[item.id];
+            if (iconIdx !== undefined) {
+                const iconSprite = new PIXI.Sprite(shopIconTextures[iconIdx]);
+                iconSprite.anchor.set(0.5);
+                iconSprite.width = 50;
+                iconSprite.height = 50;
+                iconSprite.position.set(0, -2);
+                iconContainer.addChild(iconSprite);
             }
-
-            const previewText = new PIXI.Text(emojiStr, { fontSize: 38 });
-            previewText.anchor.set(0.5);
-            previewText.position.set(0, 0);
-            previewText.style.dropShadow = true;
-            previewText.style.dropShadowDistance = 3;
-            previewText.style.dropShadowBlur = 3;
-            previewText.style.dropShadowAlpha = 0.2;
-
-            iconContainer.addChild(previewText);
 
             // Add packSize (+3) pill for consumables, matching Daily Share style
             if (item.packSize) {
@@ -2750,6 +3007,28 @@ function createShopCard(item: any, category: string, isUnlocked: boolean, isEqui
             }
 
             content.addChild(iconContainer);
+
+            // 补充简洁副标题说明，消除卡片下半部分空洞感
+            const subDescMap: Record<string, string> = {
+                'undo': '撤回上一步操作',
+                'extract': '移出前3张方块',
+                'shuffle': '打乱重排棋盘',
+                'bundle': '含3种道具 · 各x3',
+                'ad': '看视频领100金币',
+                'share': '每日分享领100金币'
+            };
+            const subDesc = subDescMap[item.id] || item.desc;
+            if (subDesc) {
+                const subText = new PIXI.Text(subDesc, {
+                    fontFamily: '"PingFang SC", sans-serif',
+                    fontSize: 11,
+                    fill: '#8D6E63',
+                    fontWeight: 'bold'
+                });
+                subText.anchor.set(0.5);
+                subText.position.set(cardW / 2, cardH - 46);
+                content.addChild(subText);
+            }
         }
     }
 
@@ -2758,34 +3037,37 @@ function createShopCard(item: any, category: string, isUnlocked: boolean, isEqui
 
     if (item.isConsumable && item.id !== 'bundle' && (playerData.props as any)[item.id] !== undefined) {
         const count = (playerData.props as any)[item.id];
-        // Elegant count badge
         const countContainer = new PIXI.Container();
         const countBg = new PIXI.Graphics();
-        countBg.beginFill(0xFF8A65); // Soft elegant orange
-        countBg.lineStyle(1, 0xFFFFFF, 0.8);
-        countBg.drawRoundedRect(-22, -10, 44, 20, 10);
+        countBg.beginFill(0xFF7043);
+        countBg.lineStyle(1.5, 0xFFFFFF, 0.9);
+        countBg.drawRoundedRect(-20, -10, 40, 20, 10);
         countBg.endFill();
         countContainer.addChild(countBg);
 
         const countText = new PIXI.Text(`余 ${count}`, {
-            fontFamily: '"PingFang SC", sans-serif', fontSize: 11, fill: '#FFFFFF', fontWeight: 'bold'
+            fontFamily: '"PingFang SC", sans-serif', fontSize: 10, fill: '#FFFFFF', fontWeight: 'bold'
         });
         countText.anchor.set(0.5);
         countContainer.addChild(countText);
 
-        // Move to top right corner as requested
-        countContainer.position.set(cardW - 24, 16);
+        // 放到卡片左上角，避免和顶部标题胶囊撞在一起
+        countContainer.position.set(28, 22);
         content.addChild(countContainer);
     }
 
     if (isConsumable) {
         const actionContainer = new PIXI.Container();
-        actionContainer.position.set(cardW / 2, cardH - 18);
+        actionContainer.position.set(cardW / 2, cardH - 20);
 
         const actionBg = new PIXI.Graphics();
         const btnColor = item.isVideo ? 0xBA68C8 : (item.isShare ? 0x4FC3F7 : 0xFFCA28);
+        const shadowColor = item.isVideo ? 0x8E24AA : (item.isShare ? 0x0288D1 : 0xF57F17);
+        actionBg.beginFill(shadowColor);
+        actionBg.drawRoundedRect(-48, -11, 96, 28, 14);
+        actionBg.endFill();
         actionBg.beginFill(btnColor);
-        actionBg.lineStyle(2, 0xFFFFFF, 0.8);
+        actionBg.lineStyle(1.5, 0xFFFFFF, 0.85);
         actionBg.drawRoundedRect(-48, -14, 96, 28, 14);
         actionBg.endFill();
         actionContainer.addChild(actionBg);
@@ -2801,25 +3083,31 @@ function createShopCard(item: any, category: string, isUnlocked: boolean, isEqui
         content.addChild(actionContainer);
     } else if (isEquipped) {
         const checkBg = new PIXI.Graphics();
+        checkBg.beginFill(0x2E7D32);
+        checkBg.drawRoundedRect(cardW / 2 - 36, cardH - 29, 72, 24, 12);
+        checkBg.endFill();
         checkBg.beginFill(0x4CAF50);
-        checkBg.drawRoundedRect(cardW / 2 - 35, cardH - 30, 70, 24, 12);
+        checkBg.drawRoundedRect(cardW / 2 - 36, cardH - 32, 72, 24, 12);
         checkBg.endFill();
         content.addChild(checkBg);
 
         const checkText = new PIXI.Text('✅ 使用中', { fontSize: 12, fill: '#FFFFFF', fontWeight: 'bold' });
         checkText.anchor.set(0.5);
-        checkText.position.set(cardW / 2, cardH - 18);
+        checkText.position.set(cardW / 2, cardH - 20);
         content.addChild(checkText);
     } else if (isUnlocked) {
         const useBg = new PIXI.Graphics();
+        useBg.beginFill(0x1976D2);
+        useBg.drawRoundedRect(cardW / 2 - 36, cardH - 29, 72, 24, 12);
+        useBg.endFill();
         useBg.beginFill(0x42A5F5);
-        useBg.drawRoundedRect(cardW / 2 - 35, cardH - 30, 70, 24, 12);
+        useBg.drawRoundedRect(cardW / 2 - 36, cardH - 32, 72, 24, 12);
         useBg.endFill();
         content.addChild(useBg);
 
         const useText = new PIXI.Text('使用', { fontSize: 12, fill: '#FFFFFF', fontWeight: 'bold' });
         useText.anchor.set(0.5);
-        useText.position.set(cardW / 2, cardH - 18);
+        useText.position.set(cardW / 2, cardH - 20);
         content.addChild(useText);
     } else if (!isUnlocked) {
         const darkOverlay = new PIXI.Graphics();
@@ -2830,16 +3118,19 @@ function createShopCard(item: any, category: string, isUnlocked: boolean, isEqui
 
         const lockContainer = new PIXI.Container();
         const lockBg = new PIXI.Graphics();
-        lockBg.beginFill(0x607D8B, 0.9); // slate gray pill
-        lockBg.lineStyle(2, 0xFFFFFF, 0.8);
+        lockBg.beginFill(0x455A64);
+        lockBg.drawRoundedRect(-48, -11, 96, 28, 14);
+        lockBg.endFill();
+        lockBg.beginFill(0x607D8B);
+        lockBg.lineStyle(1.5, 0xFFFFFF, 0.85);
         lockBg.drawRoundedRect(-48, -14, 96, 28, 14);
         lockBg.endFill();
-        lockBg.position.set(cardW / 2, cardH - 18);
+        lockBg.position.set(cardW / 2, cardH - 20);
         lockContainer.addChild(lockBg);
 
         const priceText = new PIXI.Text(`🔒 ${item.price}`, { fontSize: 13, fill: '#FFFFFF', fontWeight: 'bold' });
         priceText.anchor.set(0.5);
-        priceText.position.set(cardW / 2, cardH - 18);
+        priceText.position.set(cardW / 2, cardH - 20);
         lockContainer.addChild(priceText);
 
         content.addChild(lockContainer);
@@ -2872,42 +3163,12 @@ function renderShopScreen() {
     if (btnExtractGlobal) btnExtractGlobal.updateCount(playerData.props.extract);
     if (btnShuffleGlobal) btnShuffleGlobal.updateCount(playerData.props.shuffle);
 
-    // BG: 使用半透明黑色，让玩家能直接看到装备的新背景
+    // 1. 半透明遮罩（保留四周田园背景边缘，点击遮罩关闭）
     const overlay = new PIXI.Graphics();
-    overlay.beginFill(0x4E342E, 0.7); // 温暖的棕色半透明背景
+    overlay.beginFill(0x000000, 0.72);
     overlay.drawRect(0, 0, screenWidth, screenHeight);
     overlay.endFill();
     overlay.interactive = true;
-    shopContainer.addChild(overlay);
-
-    // TOP BAR (统一采用首页的清新矢量风格)
-    const topBar = new PIXI.Container();
-    topBar.y = sysInfo.safeArea ? sysInfo.safeArea.top + 10 : 30;
-    shopContainer.addChild(topBar);
-
-    // 1. 关闭/返回按钮 (精美圆形关闭键)
-    const backBtn = new PIXI.Container();
-    backBtn.x = 24;
-    backBtn.y = 4;
-
-    const backBg = new PIXI.Graphics();
-    // 完全对齐旁边的“金币栏”风格
-    backBg.beginFill(0xFFFFFF, 0.85);
-    backBg.lineStyle(2, 0xBCAAA4, 1);
-    backBg.drawCircle(18, 18, 18); // 直径36，与金币栏高度完全一致
-    backBg.endFill();
-
-    // 绘制清晰现代的 'X' 关闭图标
-    const crossIcon = new PIXI.Graphics();
-    crossIcon.lineStyle(3, 0x8D6E63, 1);
-    crossIcon.moveTo(12.5, 12.5);
-    crossIcon.lineTo(23.5, 23.5);
-    crossIcon.moveTo(23.5, 12.5);
-    crossIcon.lineTo(12.5, 23.5);
-
-    backBtn.addChild(backBg, crossIcon);
-    backBtn.interactive = true;
-    backBtn.buttonMode = true;
 
     const closeHandler = () => {
         shopContainer.visible = false;
@@ -2916,62 +3177,105 @@ function renderShopScreen() {
         if (btnShuffleGlobal) btnShuffleGlobal.updateCount(playerData.props.shuffle);
     };
     overlay.on('pointerdown', closeHandler);
+    shopContainer.addChild(overlay);
 
-    backBtn.on('pointerdown', () => { backBtn.scale.set(0.9); backBtn.alpha = 0.8; });
-    backBtn.on('pointerup', () => { backBtn.scale.set(1); backBtn.alpha = 1; closeHandler(); });
-    backBtn.on('pointerupoutside', () => { backBtn.scale.set(1); backBtn.alpha = 1; });
+    // 2. 居中田园奶油大弹窗面板 (道具商店统一保持 2 行高度，切换 Tab 不跳动)
+    const panelW = Math.min(screenWidth * 0.92, 376);
+    const cardW = (panelW - 44) / 2;
+    const cardH = currentShopType === 'props' ? cardW * 1.18 : cardW * 1.28;
+    const panelH = currentShopType === 'props'
+        ? Math.min(screenHeight * 0.78, Math.round(132 + 2 * (cardH + 22)))
+        : Math.min(screenHeight * 0.80, 680);
+    const panelX = (screenWidth - panelW) / 2;
+    const panelY = Math.max((sysInfo.safeArea?.top || 0) + 56, 72, (screenHeight - panelH) / 2 + 12);
 
-    topBar.addChild(backBtn);
+    const panelBg = new PIXI.Graphics();
+    panelBg.beginFill(0x4E342E, 0.28);
+    panelBg.drawRoundedRect(panelX + 2, panelY + 6, panelW, panelH, 24);
+    panelBg.endFill();
+    panelBg.beginFill(0xFFFDF5);
+    panelBg.lineStyle(4, 0x8D6E63);
+    panelBg.drawRoundedRect(panelX, panelY, panelW, panelH, 24);
+    panelBg.endFill();
+    panelBg.lineStyle(2, 0xFFE0B2, 0.8);
+    panelBg.drawRoundedRect(panelX + 8, panelY + 8, panelW - 16, panelH - 16, 18);
+    panelBg.interactive = true; // 拦截面板点击不穿透到遮罩
+    shopContainer.addChild(panelBg);
 
-    // 2. 金币栏
+    // 顶部暖棕木牌标题
+    const headerBg = new PIXI.Graphics();
+    headerBg.beginFill(0x8D6E63);
+    headerBg.lineStyle(2.5, 0xFFFFFF, 0.95);
+    headerBg.drawRoundedRect(screenWidth / 2 - 88, panelY - 20, 176, 40, 20);
+    headerBg.endFill();
+    shopContainer.addChild(headerBg);
+
+    const headerTitle = new PIXI.Text(currentShopType === 'skin' ? '装扮工坊' : '道具商店', {
+        fontFamily: '"PingFang SC"', fontSize: 18, fill: '#FFFFFF', fontWeight: 'bold'
+    });
+    headerTitle.anchor.set(0.5);
+    headerTitle.position.set(screenWidth / 2, panelY);
+    shopContainer.addChild(headerTitle);
+
+    // 右上角统一圆形红叉关闭按钮
+    const backBtn = new PIXI.Container();
+    backBtn.position.set(panelX + panelW - 6, panelY + 6);
+    const backBg = new PIXI.Graphics();
+    backBg.beginFill(0xEF4444);
+    backBg.lineStyle(2.5, 0xFFFFFF, 1);
+    backBg.drawCircle(0, 0, 17);
+    backBg.endFill();
+    const backText = new PIXI.Text('×', { fontFamily: 'Arial', fontSize: 22, fill: '#FFFFFF', fontWeight: 'bold' });
+    backText.anchor.set(0.5);
+    backText.y = -1;
+    backBtn.addChild(backBg, backText);
+    backBtn.interactive = true;
+    backBtn.buttonMode = true;
+    backBtn.on('pointerdown', () => { backBtn.scale.set(0.9); });
+    backBtn.on('pointerup', () => { backBtn.scale.set(1); closeHandler(); });
+    backBtn.on('pointerupoutside', () => { backBtn.scale.set(1); });
+    shopContainer.addChild(backBtn);
+
+    // TOP BAR (置于弹窗面板内部上方)
+    const topBar = new PIXI.Container();
+    topBar.position.set(panelX, panelY + 26);
+    shopContainer.addChild(topBar);
+
+    // 金币栏
     const coinBar = new PIXI.Container();
-    coinBar.x = 75;
-    coinBar.y = 4;
+    coinBar.x = 16;
+    coinBar.y = 0;
 
     const coinBg = new PIXI.Graphics();
-    coinBg.beginFill(0xFFFFFF, 0.85);
-    coinBg.lineStyle(2, 0xBCAAA4, 1);
-    coinBg.drawRoundedRect(0, 0, 140, 36, 18);
+    coinBg.beginFill(0xFFF8E1);
+    coinBg.lineStyle(1.5, 0xD7CCC8, 1);
+    coinBg.drawRoundedRect(0, 0, 140, 34, 17);
     coinBg.endFill();
     coinBar.addChild(coinBg);
 
-    // 绘制精美的矢量金币
-    const coinIcon = new PIXI.Container();
-    coinIcon.position.set(18, 18);
-    const cOuter = new PIXI.Graphics();
-    cOuter.beginFill(0xFFCA28);
-    cOuter.lineStyle(2, 0xFF8F00, 1);
-    cOuter.drawCircle(0, 0, 12);
-    cOuter.endFill();
-    const cInner = new PIXI.Graphics();
-    cInner.beginFill(0xFFE082);
-    cInner.drawCircle(0, 0, 7);
-    cInner.endFill();
-    const cSymbol = new PIXI.Text('$', { fontFamily: 'Arial', fontSize: 14, fill: '#E65100', fontWeight: '900' });
-    cSymbol.anchor.set(0.5);
-    cSymbol.position.set(0, 0);
-    coinIcon.addChild(cOuter, cInner, cSymbol);
+    const coinIcon = createGoldCoinIcon(11);
+    coinIcon.position.set(18, 17);
     coinBar.addChild(coinIcon);
 
     // 金币数值
     const coinAmt = new PIXI.Text(`${playerData.coins}`, {
         fontFamily: '"PingFang SC"',
-        fontSize: 18,
+        fontSize: 17,
         fill: '#5D4037',
         fontWeight: 'bold'
     });
     coinAmt.anchor.set(0, 0.5);
-    coinAmt.position.set(38, 18);
+    coinAmt.position.set(36, 17);
     coinBar.addChild(coinAmt);
 
     // 增加按钮
     const addBtn = new PIXI.Container();
-    addBtn.position.set(122, 18);
+    addBtn.position.set(122, 17);
     const addBg = new PIXI.Graphics();
-    addBg.beginFill(0x81C784);
-    addBg.drawCircle(0, 0, 12);
+    addBg.beginFill(0x66BB6A);
+    addBg.drawCircle(0, 0, 11);
     addBg.endFill();
-    const addIcon = new PIXI.Text('+', { fontSize: 18, fill: '#FFFFFF', fontWeight: 'bold' });
+    const addIcon = new PIXI.Text('+', { fontSize: 16, fill: '#FFFFFF', fontWeight: 'bold' });
     addIcon.anchor.set(0.5);
     addIcon.position.set(0, -1);
     addBtn.addChild(addBg, addIcon);
@@ -2995,10 +3299,7 @@ function renderShopScreen() {
     addBtn.on('touchendoutside', () => { addBtn.alpha = 1; });
 
     coinBar.addChild(addBtn);
-
     topBar.addChild(coinBar);
-
-
 
     // TABS (Pills)
     const skinTabs = [
@@ -3012,27 +3313,29 @@ function renderShopScreen() {
         { id: 'coins', label: '金币' }
     ];
     const tabs = currentShopType === 'skin' ? skinTabs : propsTabs;
-    // Tab Bar Background Pill
+    const tabBarW = panelW - 28;
     const tabBarBg = new PIXI.Graphics();
-    tabBarBg.beginFill(0x000000, 0.3);
-    tabBarBg.drawRoundedRect(15, 60, screenWidth - 30, 44, 22);
+    tabBarBg.beginFill(0x8D6E63, 0.95);
+    tabBarBg.lineStyle(1.5, 0xD7CCC8, 0.8);
+    tabBarBg.drawRoundedRect(14, 44, tabBarW, 42, 21);
     tabBarBg.endFill();
     topBar.addChild(tabBarBg);
 
-    const tabWidth = (screenWidth - 30) / tabs.length;
+    const tabWidth = (tabBarW - 8) / tabs.length;
     tabs.forEach((tab, index) => {
         const tabBtn = new PIXI.Graphics();
         const isSelected = currentShopTab === tab.id;
 
         if (isSelected) {
-            tabBtn.beginFill(0xFFFFFF, 1);
+            tabBtn.beginFill(0xFFFDF5, 1);
+            tabBtn.lineStyle(1.5, 0xFFE0B2, 1);
         } else {
-            tabBtn.beginFill(0xFFFFFF, 0.001); // Invisible but clickable background for inactive
+            tabBtn.beginFill(0xFFFFFF, 0.001);
         }
-        tabBtn.drawRoundedRect(0, 0, tabWidth, 36, 18);
+        tabBtn.drawRoundedRect(0, 0, tabWidth, 34, 17);
         tabBtn.endFill();
-        tabBtn.x = 15 + index * tabWidth;
-        tabBtn.y = 64;
+        tabBtn.x = 18 + index * tabWidth;
+        tabBtn.y = 48;
 
         tabBtn.interactive = true;
         tabBtn.buttonMode = true;
@@ -3041,27 +3344,25 @@ function renderShopScreen() {
 
         const tabText = new PIXI.Text(tab.label, {
             fontSize: 14,
-            fill: isSelected ? '#333333' : '#FFFFFF',
+            fill: isSelected ? '#5D4037' : '#FFF8E1',
             fontWeight: isSelected ? '900' : 'bold'
         });
         tabText.anchor.set(0.5);
-        tabText.position.set(tabWidth / 2, 18);
+        tabText.position.set(tabWidth / 2, 17);
         tabBtn.addChild(tabText);
         topBar.addChild(tabBtn);
     });
 
-    // SCROLLABLE AREA (Grid Layout)
-    const startY = topBar.y + 115;
-    const cardW = (screenWidth - 60) / 2;
-    const cardH = cardW * 1.35;
-    const scrollAreaHeight = screenHeight - startY - 20;
+    // SCROLLABLE AREA (限制在弹窗面板内部)
+    const startY = panelY + 120;
+    const scrollAreaHeight = panelH - 132;
 
     const scrollContainer = new PIXI.Container();
     scrollContainer.y = startY;
 
     const scrollMask = new PIXI.Graphics();
     scrollMask.beginFill(0xFFFFFF);
-    scrollMask.drawRect(0, startY, screenWidth, scrollAreaHeight);
+    scrollMask.drawRoundedRect(panelX + 6, startY, panelW - 12, scrollAreaHeight, 14);
     scrollMask.endFill();
     shopContainer.addChild(scrollMask);
     scrollContainer.mask = scrollMask;
@@ -3099,8 +3400,8 @@ function renderShopScreen() {
         const isEquipped = !isConsumable && (playerData.equipped as any)[equipKey] === item.id;
 
         const card = createShopCard(item, currentShopTab, isUnlocked, isEquipped, cardW, cardH);
-        card.x = 20 + col * (cardW + 20);
-        card.y = 15 + row * (cardH + 25); // 15px top padding for badge
+        card.x = panelX + 14 + col * (cardW + 16);
+        card.y = 14 + row * (cardH + 20); // 14px top padding for badge
 
         card.interactive = true;
         card.buttonMode = true;
@@ -3769,7 +4070,7 @@ function refreshAllGameTiles() {
     });
 }
 
-function createTileGraphics(data: TileData, themeOverride?: any): GameTile {
+function createTileGraphics(data: TileData, themeOverride?: any, isPreview = false): GameTile {
     const tile = new PIXI.Container() as unknown as GameTile;
     tile.tileType = data.type;
     tile.tileState = 'grid';
@@ -3875,10 +4176,16 @@ function createTileGraphics(data: TileData, themeOverride?: any): GameTile {
     tile.x = data.x * TILE_SIZE + data.z * LAYER_OFFSET_X;
     tile.y = GRID_START_Y + data.y * TILE_SIZE + data.z * LAYER_OFFSET_Y;
 
-    tile.interactive = true;
-    tile.buttonMode = true;
-    tile.on('pointerdown', () => onTileClicked(tile));
-    tile.on('touchstart', () => onTileClicked(tile));
+    if (!isPreview) {
+        tile.interactive = true;
+        tile.buttonMode = true;
+        tile.on('pointerdown', () => onTileClicked(tile));
+        tile.on('touchstart', () => onTileClicked(tile));
+    } else {
+        tile.interactive = false;
+        tile.interactiveChildren = false;
+        tile.buttonMode = false;
+    }
 
     return tile;
 }
@@ -4053,74 +4360,62 @@ function playVfx(type: string, x: number, y: number) {
 
     const particles: any[] = [];
 
-    if (type === 'default') {
-        for (let i = 0; i < 6; i++) {
-            const p = new PIXI.Graphics();
-            p.beginFill(0xFFFFFF, 0.8);
-            p.drawCircle(0, 0, 12 + Math.random() * 15);
-            p.endFill();
-            const angle = Math.random() * Math.PI * 2;
-            const speed = 1 + Math.random() * 4;
+    const spawnVfxSprites = (texIdx: number, count: number, opts: {
+        baseScale: number;
+        scaleJitter: number;
+        speedMin: number;
+        speedRange: number;
+        angleBase: number;
+        angleSpread: number;
+        decayBase: number;
+        scaleSpeed: number;
+        gravity?: number;
+        vrSpread?: number;
+    }) => {
+        for (let i = 0; i < count; i++) {
+            const p = new PIXI.Sprite(vfxIconTextures[texIdx]);
+            p.anchor.set(0.5);
+            const s = opts.baseScale + Math.random() * opts.scaleJitter;
+            p.scale.set(s);
+            const angle = opts.angleBase + (Math.random() - 0.5) * opts.angleSpread;
+            const speed = opts.speedMin + Math.random() * opts.speedRange;
+            if (opts.vrSpread) p.rotation = (Math.random() - 0.5) * 0.6;
             particles.push({
                 sprite: p,
                 vx: Math.cos(angle) * speed,
                 vy: Math.sin(angle) * speed,
+                vr: opts.vrSpread ? (Math.random() - 0.5) * opts.vrSpread : 0,
                 life: 1.0,
-                decay: 0.03 + Math.random() * 0.02,
-                scaleSpeed: 0.02 + Math.random() * 0.03
+                decay: opts.decayBase + Math.random() * 0.015,
+                scaleSpeed: opts.scaleSpeed,
+                gravity: opts.gravity || 0
             });
             container.addChild(p);
         }
-    } else if (type === 'star') {
-        for (let i = 0; i < 8; i++) {
-            const p = new PIXI.Graphics();
-            p.beginFill(Math.random() > 0.5 ? 0xFFD700 : 0xFFEA00);
-            const s = 12 + Math.random() * 10;
-            p.drawPolygon([0, -s, s * 0.2, -s * 0.2, s, 0, s * 0.2, s * 0.2, 0, s, -s * 0.2, s * 0.2, -s, 0, -s * 0.2, -s * 0.2]);
-            p.endFill();
-            const angle = Math.random() * Math.PI * 2;
-            const speed = 3 + Math.random() * 6;
-            p.rotation = Math.random() * Math.PI;
-            particles.push({
-                sprite: p,
-                vx: Math.cos(angle) * speed,
-                vy: Math.sin(angle) * speed,
-                vr: (Math.random() - 0.5) * 0.3,
-                life: 1.0,
-                decay: 0.02 + Math.random() * 0.02,
-                scaleSpeed: -0.01
-            });
-            container.addChild(p);
-        }
-    } else if (type === 'bubble') {
-        for (let i = 0; i < 8; i++) {
-            const p = new PIXI.Graphics();
-            const r = 8 + Math.random() * 12;
-            p.lineStyle(2, 0x81D4FA, 0.8);
-            p.beginFill(0xE1F5FE, 0.4);
-            p.drawCircle(0, 0, r);
-            p.endFill();
-            // 添加气泡高光反光点
-            p.lineStyle(0);
-            p.beginFill(0xFFFFFF, 0.8);
-            p.drawCircle(-r * 0.3, -r * 0.3, r * 0.2);
-            p.endFill();
+    };
 
-            const angle = -Math.PI / 4 - Math.random() * Math.PI / 2;
-            const speed = 2 + Math.random() * 4;
-            particles.push({
-                sprite: p,
-                vx: Math.cos(angle) * speed,
-                vy: Math.sin(angle) * speed,
-                life: 1.0,
-                decay: 0.015 + Math.random() * 0.015,
-                scaleSpeed: 0.01
-            });
-            container.addChild(p);
-        }
+    if (type === 'default') {
+        spawnVfxSprites(0, 6, {
+            baseScale: 0.14, scaleJitter: 0.08, speedMin: 1.2, speedRange: 3.2,
+            angleBase: 0, angleSpread: Math.PI * 2, decayBase: 0.025, scaleSpeed: 0.004, vrSpread: 0.08
+        });
+    } else if (type === 'star') {
+        spawnVfxSprites(1, 7, {
+            baseScale: 0.13, scaleJitter: 0.09, speedMin: 2.5, speedRange: 4.5,
+            angleBase: 0, angleSpread: Math.PI * 2, decayBase: 0.022, scaleSpeed: -0.002, vrSpread: 0.2
+        });
+    } else if (type === 'bubble') {
+        spawnVfxSprites(2, 7, {
+            baseScale: 0.13, scaleJitter: 0.1, speedMin: 1.5, speedRange: 3.0,
+            angleBase: -Math.PI / 2, angleSpread: Math.PI * 0.7, decayBase: 0.018, scaleSpeed: 0.003, gravity: -0.04
+        });
     } else if (type === 'confetti') {
+        spawnVfxSprites(3, 2, {
+            baseScale: 0.18, scaleJitter: 0.04, speedMin: 1.5, speedRange: 2.0,
+            angleBase: -Math.PI / 2, angleSpread: Math.PI * 0.5, decayBase: 0.022, scaleSpeed: 0.002, vrSpread: 0.12
+        });
         const colors = [0xFF5252, 0x4CAF50, 0x2196F3, 0xFFEB3B, 0x9C27B0];
-        for (let i = 0; i < 15; i++) {
+        for (let i = 0; i < 12; i++) {
             const p = new PIXI.Graphics();
             p.beginFill(colors[Math.floor(Math.random() * colors.length)]);
             p.drawRect(-4, -6, 8, 12);
@@ -4140,43 +4435,15 @@ function playVfx(type: string, x: number, y: number) {
             container.addChild(p);
         }
     } else if (type === 'heart') {
-        const hearts = ['💖', '💕', '💗'];
-        for (let i = 0; i < 6; i++) {
-            const p = new PIXI.Text(hearts[Math.floor(Math.random() * hearts.length)], { fontSize: 20 + Math.random() * 10 });
-            p.anchor.set(0.5);
-            const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI;
-            const speed = 2 + Math.random() * 3;
-            particles.push({
-                sprite: p,
-                vx: Math.cos(angle) * speed,
-                vy: Math.sin(angle) * speed,
-                vr: (Math.random() - 0.5) * 0.1,
-                life: 1.0,
-                decay: 0.02 + Math.random() * 0.02,
-                scaleSpeed: 0.02,
-                gravity: -0.05
-            });
-            container.addChild(p);
-        }
+        spawnVfxSprites(4, 6, {
+            baseScale: 0.13, scaleJitter: 0.07, speedMin: 1.8, speedRange: 2.8,
+            angleBase: -Math.PI / 2, angleSpread: Math.PI * 0.9, decayBase: 0.02, scaleSpeed: 0.0025, gravity: -0.05, vrSpread: 0.08
+        });
     } else if (type === 'music') {
-        const notes = ['🎵', '🎶', '🎹', '🎸'];
-        for (let i = 0; i < 6; i++) {
-            const p = new PIXI.Text(notes[Math.floor(Math.random() * notes.length)], { fontSize: 20 + Math.random() * 10 });
-            p.anchor.set(0.5);
-            const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI;
-            const speed = 3 + Math.random() * 4;
-            particles.push({
-                sprite: p,
-                vx: Math.cos(angle) * speed,
-                vy: Math.sin(angle) * speed,
-                vr: (Math.random() - 0.5) * 0.2,
-                life: 1.0,
-                decay: 0.015 + Math.random() * 0.015,
-                scaleSpeed: 0,
-                gravity: 0.1
-            });
-            container.addChild(p);
-        }
+        spawnVfxSprites(5, 6, {
+            baseScale: 0.13, scaleJitter: 0.07, speedMin: 2.2, speedRange: 3.5,
+            angleBase: -Math.PI / 2, angleSpread: Math.PI * 0.9, decayBase: 0.018, scaleSpeed: 0, gravity: 0.08, vrSpread: 0.15
+        });
     }
 
     const animate = (delta: number) => {
@@ -4816,19 +5083,21 @@ const basesToLoad = [
     loadingArtTexture.baseTexture,
     homeBgTexture.baseTexture,
     themeTextures[0].baseTexture,
-    themeTextures[5].baseTexture,
-    themeTextures[6].baseTexture,
     ...Object.values(tileSkinTextures).map(t => t.baseTexture),
     fruitBase,
-    fruitBase2
+    fruitBase2,
+    shopIconBase,
+    homeIconBase,
+    vfxIconBase
 ];
 
 const uniqueBases = Array.from(new Set(basesToLoad));
-// 总加载项 = 主包核心素材项 + 2 个扩展分包 (subThemeAssets, subMediaAssets)
-const totalLoadingSteps = uniqueBases.length + 2;
+// 总加载项 = 主包核心素材项 + 3 个扩展分包 (subThemeAssets, subMediaAssets, subMediaExtra)
+const totalLoadingSteps = uniqueBases.length + 3;
 let loadedCount = 0;
 let subThemeLoaded = false;
 let subMediaLoaded = false;
+let subExtraMediaLoaded = false;
 const MIN_LOADING_TIME = 0; // No artificial delay
 const loadingStartTime = Date.now();
 
@@ -4868,7 +5137,7 @@ let assetsLoaded = false;
 let isGameInitialized = false;
 function checkAllReady() {
     updateProgressBar();
-    if (assetsLoaded && subThemeLoaded && subMediaLoaded) {
+    if (assetsLoaded && subThemeLoaded && subMediaLoaded && subExtraMediaLoaded) {
         if (isGameInitialized) return;
         isGameInitialized = true;
         loadingSubText.text = '准备进入游戏...';
@@ -4914,6 +5183,7 @@ setTimeout(() => {
         assetsLoaded = true;
         subThemeLoaded = true;
         subMediaLoaded = true;
+        subExtraMediaLoaded = true;
         checkAllReady();
     }
 }, 4000);
@@ -4951,11 +5221,30 @@ if (typeof wx !== 'undefined' && wx.loadSubpackage) {
         },
         complete: () => { }
     });
+
+    wx.loadSubpackage({
+        name: 'subMediaExtra',
+        success: () => {
+            console.log('[Subpackage] subMediaExtra 就绪');
+            loadExtraMediaAssets();
+            subExtraMediaLoaded = true;
+            checkLoadingComplete();
+        },
+        fail: (err: any) => {
+            console.error('[Subpackage] subMediaExtra 加载失败:', err);
+            subExtraMediaLoaded = true;
+            checkLoadingComplete();
+        },
+        complete: () => { }
+    });
 } else {
     loadThemeAssets();
     loadMediaAssets();
+    loadExtraMediaAssets();
     subThemeLoaded = true;
     subMediaLoaded = true;
+    subExtraMediaLoaded = true;
+    checkLoadingComplete();
     checkLoadingComplete();
     checkLoadingComplete();
 }
