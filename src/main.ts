@@ -529,10 +529,19 @@ cloudSave.init(
         playerData = merged;
         try {
             const dataStr = JSON.stringify(playerData);
-            if (typeof wx !== 'undefined') wx.setStorageSync('playerData', dataStr);
-            else if (typeof localStorage !== 'undefined') localStorage.setItem('playerData', dataStr);
+            if (typeof wx !== 'undefined') {
+                wx.setStorageSync('playerData', dataStr);
+                if (playerData.settings?.nickname) {
+                    wx.setStorageSync('playerNickname', playerData.settings.nickname);
+                }
+            } else if (typeof localStorage !== 'undefined') {
+                localStorage.setItem('playerData', dataStr);
+            }
         } catch (e) {
             console.error('[Storage] 云端合并后回写本地失败:', e);
+        }
+        if (typeof globalRankCache !== 'undefined') {
+            globalRankCache = null;
         }
 
         // 刷新内存与 UI 状态
@@ -1173,8 +1182,10 @@ globalListViewport.on('pointerup', onGScrollUp);
 globalListViewport.on('pointerupoutside', onGScrollUp);
 
 function hasCustomNickname(): boolean {
-    let nick = '';
-    try { nick = wx.getStorageSync('playerNickname') || playerData.settings.nickname || ''; } catch { nick = playerData.settings.nickname || ''; }
+    let nick = playerData.settings.nickname || '';
+    if (!nick) {
+        try { nick = wx.getStorageSync('playerNickname') || ''; } catch { }
+    }
     const trimmed = nick.trim();
     return Boolean(trimmed && trimmed !== '匿名玩家');
 }
@@ -2672,9 +2683,11 @@ function initHomeScreen() {
         });
         panel.addChild(closeBtn);
 
-        // 获取当前昵称和头像
-        let nickname = '';
-        try { nickname = wx.getStorageSync('playerNickname') || playerData.settings.nickname || '匿名玩家'; } catch (e) { nickname = playerData.settings.nickname || '匿名玩家'; }
+        // 获取当前昵称和头像（优先使用云端同步的 playerData.settings.nickname）
+        let nickname = playerData.settings.nickname || '';
+        if (!nickname) {
+            try { nickname = wx.getStorageSync('playerNickname') || '匿名玩家'; } catch (e) { nickname = '匿名玩家'; }
+        }
 
         const EMOJIS = ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐔'];
         const getAvatarForName = (name: string) => {
@@ -2736,7 +2749,8 @@ function initHomeScreen() {
                         }
                         wx.setStorageSync('playerNickname', newName);
                         playerData.settings.nickname = newName;
-                        savePlayerData();
+                        globalRankCache = null;
+                        savePlayerData('main', undefined, true);
                         wx.showToast({ title: '修改成功', icon: 'success' });
                         renderSettingsScreen(); // 重新渲染以更新名字和头像
                     }
@@ -2826,7 +2840,7 @@ function initHomeScreen() {
             if (val && typeof wx !== 'undefined' && (wx as any).vibrateShort) (wx as any).vibrateShort({ type: 'light' });
         }, undefined, '📳');
 
-        const versionText = new PIXI.Text('版本 v1.1.15', {
+        const versionText = new PIXI.Text('版本 v1.1.16', {
             fontFamily: '"PingFang SC", sans-serif', fontSize: 12, fill: '#A19991'
         });
         versionText.anchor.set(0.5);
