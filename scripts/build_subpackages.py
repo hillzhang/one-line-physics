@@ -36,7 +36,10 @@ CORE_IMAGES = [
     'sprite_fruits_2.png',
     'ui_icons_shop.png',
     'ui_icons_home.png',
-    'ui_icons_vfx.png'
+    'ui_icons_vfx.png',
+    'icon_restart.png',
+    'icon_lock.png',
+    'icon_coin.png'
 ]
 
 # 进阶主题图集清单

@@ -150,25 +150,12 @@ function getGradientTexture(color1: string, color2: string, width: number, heigh
 // ================= 0.2. 统一视觉组件 (金币 & 3D立体按钮) =================
 function createGoldCoinIcon(radius = 11): PIXI.Container {
     const coin = new PIXI.Container();
-    const outer = new PIXI.Graphics();
-    outer.beginFill(0xFFC107);
-    outer.lineStyle(Math.max(1.5, radius * 0.16), 0xF57C00, 1);
-    outer.drawCircle(0, 0, radius);
-    outer.endFill();
-
-    const inner = new PIXI.Graphics();
-    inner.beginFill(0xFFE082);
-    inner.drawCircle(0, 0, radius * 0.65);
-    inner.endFill();
-
-    const symbol = new PIXI.Text('$', {
-        fontFamily: 'Arial',
-        fontSize: Math.round(radius * 1.25),
-        fill: '#E65100',
-        fontWeight: '900'
-    });
-    symbol.anchor.set(0.5);
-    coin.addChild(outer, inner, symbol);
+    const sprite = new PIXI.Sprite(PIXI.Texture.from(CORE_ASSETS + 'icon_coin.png'));
+    sprite.anchor.set(0.5);
+    const size = Math.round(radius * 2.25);
+    sprite.width = size;
+    sprite.height = size;
+    coin.addChild(sprite);
     return coin;
 }
 
@@ -735,6 +722,9 @@ const homeIconBase = PIXI.BaseTexture.from(CORE_ASSETS + 'ui_icons_home.png');
 homeIconBase.setSize(576, 384);
 const vfxIconBase = PIXI.BaseTexture.from(CORE_ASSETS + 'ui_icons_vfx.png');
 vfxIconBase.setSize(576, 384);
+const restartIconTex = PIXI.Texture.from(CORE_ASSETS + 'icon_restart.png');
+const lockIconTex = PIXI.Texture.from(CORE_ASSETS + 'icon_lock.png');
+const coinIconTex = PIXI.Texture.from(CORE_ASSETS + 'icon_coin.png');
 
 function extract3x2Textures(baseTex: PIXI.BaseTexture): PIXI.Texture[] {
     const textures: PIXI.Texture[] = [];
@@ -2008,27 +1998,11 @@ function initHomeScreen() {
     const coinIcon = new PIXI.Container();
     coinIcon.position.set(20, 18);
 
-    const cOuter = new PIXI.Graphics();
-    cOuter.beginFill(0xFFCA28); // 纯正明亮的金色
-    cOuter.lineStyle(2, 0xFF8F00, 1); // 橙金边框
-    cOuter.drawCircle(0, 0, 11);
-    cOuter.endFill();
-
-    const cInner = new PIXI.Graphics();
-    cInner.beginFill(0xFFE082); // 柔和的浅金高光内圈
-    cInner.drawCircle(0, 0, 7);
-    cInner.endFill();
-
-    const cSymbol = new PIXI.Text('$', {
-        fontFamily: 'Arial',
-        fontSize: 14,
-        fill: '#E65100',
-        fontWeight: '900'
-    });
-    cSymbol.anchor.set(0.5);
-    cSymbol.position.set(0, 0); // 居中
-
-    coinIcon.addChild(cOuter, cInner, cSymbol);
+    const cSprite = new PIXI.Sprite(PIXI.Texture.from(CORE_ASSETS + 'icon_coin.png'));
+    cSprite.anchor.set(0.5);
+    cSprite.width = 30;
+    cSprite.height = 30;
+    coinIcon.addChild(cSprite);
     coinBar.addChild(coinIcon);
 
     // 金币数值
@@ -2078,8 +2052,8 @@ function initHomeScreen() {
 
     // 3. 免费福利按钮 (Daily Share manual trigger)
     const dailyGiftBtn = new PIXI.Container();
-    dailyGiftBtn.x = screenWidth - 45; // 右侧对齐
-    dailyGiftBtn.y = screenHeight * 0.88; // 右下角草地上
+    dailyGiftBtn.x = screenWidth - 38; // 右侧留足呼吸间距
+    dailyGiftBtn.y = screenHeight * 0.865;
 
     const giftBg = new PIXI.Graphics();
     giftBg.beginFill(0xFF9800); // 活力橙
@@ -2334,27 +2308,61 @@ function initHomeScreen() {
             settingsContainer.removeChildAt(1);
         }
 
-        const panelW = screenWidth * 0.8;
-        const panelH = 380;
+        const panelW = Math.min(screenWidth * 0.86, 332);
+        const panelH = 344;
 
         const panel = new PIXI.Container();
         panel.x = screenWidth / 2;
         panel.y = screenHeight / 2;
         panel.interactive = true; // 拦截点击，防止点到下方背景触发关闭
 
+        // 统一田园奶油大弹窗外壳 + 内金线
         const panelBg = new PIXI.Graphics();
-        panelBg.lineStyle(4, 0x8D6E63);
-        panelBg.beginFill(0xFFFDF8);
-        panelBg.drawRoundedRect(-panelW / 2, -panelH / 2, panelW, panelH, 20);
+        panelBg.beginFill(0x4E342E, 0.28);
+        panelBg.drawRoundedRect(-panelW / 2 + 2, -panelH / 2 + 6, panelW, panelH, 24);
         panelBg.endFill();
+        panelBg.beginFill(0xFFFDF5);
+        panelBg.lineStyle(4, 0x8D6E63);
+        panelBg.drawRoundedRect(-panelW / 2, -panelH / 2, panelW, panelH, 24);
+        panelBg.endFill();
+        panelBg.lineStyle(2, 0xFFE0B2, 0.8);
+        panelBg.drawRoundedRect(-panelW / 2 + 8, -panelH / 2 + 8, panelW - 16, panelH - 16, 18);
         panel.addChild(panelBg);
 
+        // 顶部暖棕木牌标题
+        const headerBg = new PIXI.Graphics();
+        headerBg.beginFill(0x8D6E63);
+        headerBg.lineStyle(2.5, 0xFFFFFF, 0.95);
+        headerBg.drawRoundedRect(-76, -panelH / 2 - 20, 152, 40, 20);
+        headerBg.endFill();
         const title = new PIXI.Text('系统设置', {
-            fontFamily: '"PingFang SC"', fontSize: 24, fill: '#5D4037', fontWeight: 'bold'
+            fontFamily: '"PingFang SC", sans-serif', fontSize: 18, fill: '#FFFFFF', fontWeight: 'bold'
         });
         title.anchor.set(0.5);
-        title.y = -panelH / 2 + 35;
-        panel.addChild(title);
+        title.y = -panelH / 2;
+        panel.addChild(headerBg, title);
+
+        // 右上角统一圆形红叉关闭按钮
+        const closeBtn = new PIXI.Container();
+        closeBtn.position.set(panelW / 2 - 6, -panelH / 2 + 6);
+        const closeBg = new PIXI.Graphics();
+        closeBg.beginFill(0xFF5252);
+        closeBg.lineStyle(2.5, 0xFFFFFF);
+        closeBg.drawCircle(0, 0, 16);
+        closeBg.endFill();
+        const closeText = new PIXI.Text('×', {
+            fontFamily: 'Arial, sans-serif', fontSize: 22, fill: '#FFFFFF', fontWeight: 'bold'
+        });
+        closeText.anchor.set(0.5);
+        closeText.position.set(0, -1);
+        closeBtn.addChild(closeBg, closeText);
+        closeBtn.interactive = true;
+        closeBtn.buttonMode = true;
+        closeBtn.on('pointerup', () => {
+            settingsContainer.visible = false;
+            homeContainer.visible = true;
+        });
+        panel.addChild(closeBtn);
 
         // 获取当前昵称和头像
         let nickname = '';
@@ -2370,16 +2378,17 @@ function initHomeScreen() {
         };
 
         const profileContainer = new PIXI.Container();
-        profileContainer.y = -100;
+        profileContainer.y = -98;
 
         const profileBg = new PIXI.Graphics();
-        profileBg.beginFill(0xF3F4F6); // 浅灰背景
-        profileBg.drawRoundedRect(-panelW / 2 + 25, -25, panelW - 50, 50, 15);
+        profileBg.beginFill(0xF5EFE6); // 暖米色，与奶油弹窗统一
+        profileBg.lineStyle(1.5, 0xE0D4C3);
+        profileBg.drawRoundedRect(-panelW / 2 + 24, -26, panelW - 48, 52, 15);
         profileBg.endFill();
 
         const avatarText = new PIXI.Text(getAvatarForName(nickname), { fontSize: 24 });
         avatarText.anchor.set(0.5);
-        avatarText.position.set(-panelW / 2 + 55, 0);
+        avatarText.position.set(-panelW / 2 + 54, 0);
 
         let displayNickname = nickname;
         if (displayNickname.length > 8) {
@@ -2387,16 +2396,16 @@ function initHomeScreen() {
         }
 
         const nameText = new PIXI.Text(displayNickname, {
-            fontFamily: '"PingFang SC"', fontSize: 18, fill: '#374151', fontWeight: 'bold'
+            fontFamily: '"PingFang SC", sans-serif', fontSize: 17, fill: '#4E342E', fontWeight: 'bold'
         });
         nameText.anchor.set(0, 0.5);
-        nameText.position.set(-panelW / 2 + 80, 0);
+        nameText.position.set(-panelW / 2 + 78, 0);
 
         const editIcon = new PIXI.Text('修改 >', {
-            fontFamily: '"PingFang SC"', fontSize: 14, fill: '#8B5CF6', fontWeight: 'bold'
+            fontFamily: '"PingFang SC", sans-serif', fontSize: 13, fill: '#D87300', fontWeight: 'bold'
         });
         editIcon.anchor.set(1, 0.5);
-        editIcon.position.set(panelW / 2 - 40, 0);
+        editIcon.position.set(panelW / 2 - 38, 0);
 
         profileContainer.addChild(profileBg, avatarText, nameText, editIcon);
         profileContainer.interactive = true;
@@ -2423,18 +2432,39 @@ function initHomeScreen() {
         panel.addChild(profileContainer);
 
         // 创建开关项
-        const createToggle = (label: string, yOffset: number, key: 'bgm' | 'sfx' | 'vibration', onChange: (val: boolean) => void) => {
+        const createToggle = (
+            label: string,
+            yOffset: number,
+            key: 'bgm' | 'sfx' | 'vibration',
+            onChange: (val: boolean) => void,
+            iconTex?: PIXI.Texture,
+            emojiIcon?: string
+        ) => {
             const item = new PIXI.Container();
             item.y = yOffset;
 
+            if (iconTex) {
+                const iconSpr = new PIXI.Sprite(iconTex);
+                iconSpr.anchor.set(0.5);
+                iconSpr.width = 24;
+                iconSpr.height = 24;
+                iconSpr.position.set(-panelW / 2 + 44, 0);
+                item.addChild(iconSpr);
+            } else if (emojiIcon) {
+                const emTxt = new PIXI.Text(emojiIcon, { fontSize: 19 });
+                emTxt.anchor.set(0.5);
+                emTxt.position.set(-panelW / 2 + 44, 0);
+                item.addChild(emTxt);
+            }
+
             const text = new PIXI.Text(label, {
-                fontFamily: '"PingFang SC"', fontSize: 20, fill: '#5D4037', fontWeight: 'bold'
+                fontFamily: '"PingFang SC", sans-serif', fontSize: 18, fill: '#5D4037', fontWeight: 'bold'
             });
             text.anchor.set(0, 0.5);
-            text.x = -panelW / 2 + 40;
+            text.x = -panelW / 2 + 68;
 
             const switchContainer = new PIXI.Container();
-            switchContainer.x = panelW / 2 - 40;
+            switchContainer.x = panelW / 2 - 48;
             switchContainer.interactive = true;
             switchContainer.buttonMode = true;
 
@@ -2443,13 +2473,13 @@ function initHomeScreen() {
 
             const drawSwitch = (isOn: boolean) => {
                 bg.clear();
-                bg.beginFill(isOn ? 0x4CAF50 : 0x9E9E9E);
-                bg.drawRoundedRect(-25, -15, 50, 30, 15);
+                bg.beginFill(isOn ? 0x66BB6A : 0xC8BEB4);
+                bg.drawRoundedRect(-25, -14, 50, 28, 14);
                 bg.endFill();
 
                 knob.clear();
                 knob.beginFill(0xFFFFFF);
-                knob.drawCircle(isOn ? 10 : -10, 0, 12);
+                knob.drawCircle(isOn ? 11 : -11, 0, 11);
                 knob.endFill();
             };
 
@@ -2470,43 +2500,24 @@ function initHomeScreen() {
             panel.addChild(item);
         };
 
-        createToggle('🎵 背景音乐', -30, 'bgm', (val) => {
+        createToggle('背景音乐', -22, 'bgm', (val) => {
             if (val) {
                 if (bgmAudio) bgmAudio.play();
             } else {
                 if (bgmAudio) bgmAudio.pause();
             }
-        });
-        createToggle('🔊 游戏音效', 30, 'sfx', () => { });
-        createToggle('📳 震动反馈', 90, 'vibration', (val) => {
+        }, vfxIconTextures[5]);
+        createToggle('游戏音效', 34, 'sfx', () => { }, undefined, '🔊');
+        createToggle('震动反馈', 90, 'vibration', (val) => {
             if (val && typeof wx !== 'undefined' && (wx as any).vibrateShort) (wx as any).vibrateShort({ type: 'light' });
-        });
+        }, undefined, '📳');
 
-        const versionText = new PIXI.Text('当前版本是v1.1.13', {
-            fontFamily: '"PingFang SC"', fontSize: 12, fill: '#9E9E9E'
+        const versionText = new PIXI.Text('版本 v1.1.13', {
+            fontFamily: '"PingFang SC", sans-serif', fontSize: 12, fill: '#A19991'
         });
         versionText.anchor.set(0.5);
-        versionText.y = panelH / 2 - 25;
+        versionText.y = panelH / 2 - 26;
         panel.addChild(versionText);
-
-        const closeBtn = new PIXI.Container();
-        closeBtn.y = panelH / 2 + 40;
-        const closeBg = new PIXI.Graphics();
-        closeBg.beginFill(0xFF5252);
-        closeBg.drawRoundedRect(-60, -25, 120, 50, 25);
-        closeBg.endFill();
-        const closeText = new PIXI.Text('关闭', {
-            fontFamily: '"PingFang SC"', fontSize: 20, fill: '#FFFFFF', fontWeight: 'bold'
-        });
-        closeText.anchor.set(0.5);
-        closeBtn.addChild(closeBg, closeText);
-        closeBtn.interactive = true;
-        closeBtn.buttonMode = true;
-        closeBtn.on('pointerdown', () => {
-            settingsContainer.visible = false;
-            homeContainer.visible = true;
-        });
-        panel.addChild(closeBtn);
 
         settingsContainer.addChild(panel);
 
@@ -2560,41 +2571,58 @@ function initHomeScreen() {
         homeContainer.addChild(btn);
     });
 
-    // d. 底部双轨制核心玩法按钮
-    // 主线闯关 (PVE)
-    const pveBtn = createMainButton('主线闯关', 0xFF9800); // 橘色
+    // d. 底部双轨制核心玩法按钮（柔和暖棕描边 + 渐变糖果立体厚度）
+    // 独立关卡选择胶囊：居中放在主线按钮上方留白区，不再挤在按钮肩膀上
+    const mapBadge = new PIXI.Container();
+    const mapW = 104;
+    const mapH = 28;
+    const mapBg = new PIXI.Graphics();
+    mapBg.beginFill(0x4E342E, 0.18);
+    mapBg.drawRoundedRect(-mapW / 2, -mapH / 2 + 3, mapW, mapH, mapH / 2);
+    mapBg.endFill();
+    mapBg.beginFill(0xFFFDF5, 0.96);
+    mapBg.lineStyle(2, 0x8D6E63, 0.92);
+    mapBg.drawRoundedRect(-mapW / 2, -mapH / 2, mapW, mapH, mapH / 2);
+    mapBg.endFill();
+    const mapText = new PIXI.Text('★ 关卡选择', {
+        fontFamily: '"PingFang SC", sans-serif', fontSize: 12, fill: '#5D4037', fontWeight: 'bold'
+    });
+    mapText.anchor.set(0.5);
+    mapBadge.addChild(mapBg, mapText);
+    mapBadge.position.set(screenWidth / 2, screenHeight * 0.74 - 56);
+    mapBadge.interactive = true;
+    mapBadge.buttonMode = true;
+    const openMapHandler = (e: any) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        openLevelSelectModal();
+    };
+    mapBadge.on('pointerup', openMapHandler);
+    mapBadge.on('touchend', openMapHandler);
+    homeContainer.addChild(mapBadge);
+
+    // 主线闯关 (PVE) — 保留你喜欢的暖琥珀金橘配色
+    const pveBtn = createMainButton('主线闯关', {
+        topColor: '#FFC14D',
+        bottomColor: '#F57C00',
+        bevelColor: 0xC65D00,
+        strokeColor: 0x6D4C41,
+        strokeWidth: 3,
+        textColor: '#FFFFFF',
+        width: 242,
+        height: 64,
+        subtitle: `第 ${playerData.level} 关`,
+        pulse: true
+    });
     pveBtn.x = screenWidth / 2;
     pveBtn.y = screenHeight * 0.74;
     homeContainer.addChild(pveBtn);
 
-    // ================== 添加关卡角标 ==================
-    const levelBadge = new PIXI.Container();
-
-    const badgeBg = new PIXI.Graphics();
-    badgeBg.beginFill(0xFF5252);
-    badgeBg.lineStyle(2, 0xFFFFFF);
-    badgeBg.drawRoundedRect(0, 0, 70, 24, 12);
-    badgeBg.endFill();
-
-    const badgeText = new PIXI.Text(`第 ${playerData.level} 关`, {
-        fontFamily: '"PingFang SC"', fontSize: 13, fill: '#FFFFFF', fontWeight: 'bold'
-    });
-    badgeText.anchor.set(0.5);
-    badgeText.position.set(35, 12);
-
-    levelBadge.addChild(badgeBg, badgeText);
-    levelBadge.position.set(50, -40);
-
+    const pveSubText = (pveBtn as any).subtitleText as PIXI.Text | undefined;
     app.ticker.add(() => {
-        levelBadge.y = -40 + Math.sin(Date.now() / 200) * 4;
-        if (badgeText.text !== `第 ${playerData.level} 关`) {
-            badgeText.text = `第 ${playerData.level} 关`;
+        if (pveSubText && pveSubText.text !== `第 ${playerData.level} 关`) {
+            pveSubText.text = `第 ${playerData.level} 关`;
         }
     });
-
-    const pveInner = pveBtn.getChildAt(0) as PIXI.Container;
-    pveInner.addChild(levelBadge);
-    // =================================================
 
     pveBtn.on('pointerdown', () => {
         currentGameMode = 'main';
@@ -2613,18 +2641,29 @@ function initHomeScreen() {
         loadLevel(currentLevel);
     });
 
-    // 每日社交擂台 (PVP)
-    const pvpBtn = createMainButton('每日擂台', 0xE91E63); // 玫红，体现魔鬼难度
+    // 每日社交擂台 (PVP) — 温润奶油白底 + 暖棕字，与首页所有图标/弹窗完美统一
+    const pvpBtn = createMainButton('每日擂台', {
+        topColor: '#FFFDF5',
+        bottomColor: '#F3E6D0',
+        bevelColor: 0xC8B6A6,
+        strokeColor: 0x8D6E63,
+        strokeWidth: 2.5,
+        textColor: '#5D4037',
+        width: 214,
+        height: 54,
+        fontSize: 19,
+        pulse: false
+    });
     pvpBtn.x = screenWidth / 2;
-    pvpBtn.y = screenHeight * 0.86;
+    pvpBtn.y = screenHeight * 0.855;
     homeContainer.addChild(pvpBtn);
 
     const lockIcon = new PIXI.Text('🔒 通关第 2 关解锁', {
         fontFamily: '"PingFang SC", sans-serif', fontSize: 12, fill: '#FFFFFF', fontWeight: 'bold',
-        stroke: '#000000', strokeThickness: 2
+        stroke: '#5D4037', strokeThickness: 3
     });
     lockIcon.anchor.set(0.5);
-    lockIcon.position.set(0, 36);
+    lockIcon.position.set(0, 38);
     const pvpInner = pvpBtn.getChildAt(0) as PIXI.Container;
     pvpInner.addChild(lockIcon);
 
@@ -2678,8 +2717,7 @@ function createSideButton(textStr: string, iconTex: PIXI.Texture) {
     iconSprite.y = -10;
 
     const label = new PIXI.Text(textStr, {
-        fontFamily: '"PingFang SC"', fontSize: 12, fill: '#FFFFFF', fontWeight: 'bold',
-        stroke: '#FF9800', strokeThickness: 3
+        fontFamily: '"PingFang SC", sans-serif', fontSize: 12, fill: '#5D4037', fontWeight: 'bold'
     });
     label.anchor.set(0.5);
     label.y = 20;
@@ -2697,54 +2735,120 @@ function createSideButton(textStr: string, iconTex: PIXI.Texture) {
     return btn;
 }
 
-function createMainButton(textStr: string, color: number) {
-    const btn = new PIXI.Container();
+function createMainButton(
+    textStr: string,
+    opts: {
+        topColor: string;
+        bottomColor: string;
+        bevelColor: number;
+        strokeColor?: number;
+        strokeWidth?: number;
+        textColor?: string;
+        width?: number;
+        height?: number;
+        fontSize?: number;
+        subtitle?: string;
+        pulse?: boolean;
+    }
+) {
+    const w = opts.width ?? 236;
+    const h = opts.height ?? 60;
+    const r = h / 2;
+    const strokeCol = opts.strokeColor ?? 0xFFFFFF;
+    const strokeW = opts.strokeWidth ?? 2.5;
+
+    const btn = new PIXI.Container() as any;
     const inner = new PIXI.Container();
-    const bg = new PIXI.Graphics();
 
-    // 黑色阴影
-    bg.lineStyle(0);
-    bg.beginFill(0x000000, 0.3);
-    bg.drawRoundedRect(-120, -30, 240, 68, 34);
-    bg.endFill();
+    // 干净柔和的立体底厚度（无生硬黑边与双层厚描边）
+    const base = new PIXI.Graphics();
+    base.beginFill(0x263238, 0.22);
+    base.drawRoundedRect(-w / 2, -h / 2 + 8, w, h, r);
+    base.endFill();
+    base.beginFill(opts.bevelColor);
+    base.drawRoundedRect(-w / 2, -h / 2 + 4, w, h, r);
+    base.endFill();
+    inner.addChild(base);
 
-    // 主体
-    bg.beginFill(color);
-    bg.lineStyle(5, 0x3E2723); // 深褐粗边框
-    bg.drawRoundedRect(-120, -30, 240, 60, 30);
-    bg.endFill();
+    // 温润渐变主面（去掉塑料感大白条）
+    const faceMask = new PIXI.Graphics();
+    faceMask.beginFill(0xFFFFFF);
+    faceMask.drawRoundedRect(-w / 2, -h / 2, w, h, r);
+    faceMask.endFill();
+    const faceSprite = new PIXI.Sprite(getGradientTexture(opts.topColor, opts.bottomColor, w, h));
+    faceSprite.anchor.set(0.5);
+    faceSprite.mask = faceMask;
+    inner.addChild(faceMask, faceSprite);
 
-    // 高光
-    bg.lineStyle(0);
-    bg.beginFill(0xFFFFFF, 0.3);
-    bg.drawRoundedRect(-100, -25, 200, 15, 8);
-    bg.endFill();
+    // 仅保留一圈干净清爽的白色描边（与「每日签到 / 道具商店」卡片边框完全统一）
+    const rim = new PIXI.Graphics();
+    rim.lineStyle(strokeW, strokeCol, 0.95);
+    rim.drawRoundedRect(-w / 2, -h / 2, w, h, r);
+    inner.addChild(rim);
 
+    // 文字颜色支持深暖棕（奶油按钮）或纯白（彩色主按钮）
+    const hasSub = Boolean(opts.subtitle);
+    const tColor = opts.textColor ?? '#FFFFFF';
+    const isLightText = tColor.toUpperCase() === '#FFFFFF';
     const text = new PIXI.Text(textStr, {
-        fontFamily: '"PingFang SC"', fontSize: 24, fill: '#FFFFFF', fontWeight: '900',
-        stroke: '#3E2723', strokeThickness: 5, letterSpacing: 2
+        fontFamily: '"PingFang SC", sans-serif',
+        fontSize: opts.fontSize ?? 21,
+        fill: tColor,
+        fontWeight: 'bold',
+        letterSpacing: 1.5,
+        stroke: isLightText ? '#5D4037' : undefined,
+        strokeThickness: isLightText ? 3 : 0,
+        dropShadow: isLightText,
+        dropShadowColor: '#4E342E',
+        dropShadowAlpha: 0.25,
+        dropShadowDistance: 1.5,
+        dropShadowBlur: 1
     });
     text.anchor.set(0.5);
+    text.y = hasSub ? -8 : 0;
+    inner.addChild(text);
 
-    inner.addChild(bg, text);
+    if (hasSub) {
+        const sub = new PIXI.Text(opts.subtitle!, {
+            fontFamily: '"PingFang SC", sans-serif',
+            fontSize: 12,
+            fill: '#FFF8E1',
+            fontWeight: 'bold'
+        });
+        sub.anchor.set(0.5);
+        sub.y = 14;
+        inner.addChild(sub);
+        btn.subtitleText = sub;
+    }
+
     btn.addChild(inner);
     btn.interactive = true;
     btn.buttonMode = true;
 
-    btn.on('pointerdown', () => btn.scale.set(0.95));
-    btn.on('touchstart', () => btn.scale.set(0.95));
-    btn.on('pointerup', () => btn.scale.set(1));
-    btn.on('touchend', () => btn.scale.set(1));
-    btn.on('pointerupoutside', () => btn.scale.set(1));
-    btn.on('touchendoutside', () => btn.scale.set(1));
+    const press = () => {
+        btn.scale.set(0.95);
+        inner.y = 3;
+    };
+    const release = () => {
+        btn.scale.set(1);
+        inner.y = 0;
+    };
+    btn.on('pointerdown', press);
+    btn.on('touchstart', press);
+    btn.on('pointerup', release);
+    btn.on('touchend', release);
+    btn.on('pointerupoutside', release);
+    btn.on('touchendoutside', release);
 
-    // 呼吸动画
-    let animTime = Math.random() * Math.PI * 2;
-    app.ticker.add(() => {
-        if (!btn.parent || !btn.parent.visible) return;
-        animTime += 0.05;
-        inner.scale.set(1 + Math.sin(animTime) * 0.025);
-    });
+    // 仅主按钮保留轻微呼吸动效，主次更分明
+    if (opts.pulse) {
+        let animTime = 0;
+        app.ticker.add(() => {
+            if (!btn.parent || !btn.parent.visible) return;
+            animTime += 0.045;
+            inner.scale.set(1 + Math.sin(animTime) * 0.02);
+        });
+    }
 
     return btn;
 }
@@ -2833,8 +2937,8 @@ function createShopCard(item: any, category: string, isUnlocked: boolean, isEqui
         content.addChild(sprite);
 
         const GRADIENT_BG_META: Record<string, { accent: number; badge: string; badgeColor: string; gridFill: number; gridAlpha: number }> = {
-            bg6:  { accent: 0x66BB6A, badge: '🌿 护眼', badgeColor: '#2E7D32', gridFill: 0xFFFFFF, gridAlpha: 0.48 },
-            bg7:  { accent: 0x42A5F5, badge: '💧 清爽', badgeColor: '#1565C0', gridFill: 0xFFFFFF, gridAlpha: 0.48 },
+            bg6: { accent: 0x66BB6A, badge: '🌿 护眼', badgeColor: '#2E7D32', gridFill: 0xFFFFFF, gridAlpha: 0.48 },
+            bg7: { accent: 0x42A5F5, badge: '💧 清爽', badgeColor: '#1565C0', gridFill: 0xFFFFFF, gridAlpha: 0.48 },
             bg12: { accent: 0xEC407A, badge: '🍑 甜粉', badgeColor: '#AD1457', gridFill: 0xFFFFFF, gridAlpha: 0.50 },
             bg13: { accent: 0xFF7043, badge: '🌅 晚霞', badgeColor: '#D84315', gridFill: 0xFFFFFF, gridAlpha: 0.50 },
             bg14: { accent: 0xAB47BC, badge: '🍇 香芋', badgeColor: '#6A1B9A', gridFill: 0xFFFFFF, gridAlpha: 0.50 },
@@ -3583,6 +3687,31 @@ function renderShopScreen() {
     scrollContainer.on('pointerupoutside', onDragEnd);
 }
 
+let levelInitialTiles = 0;
+let lastRemainingCount = -1;
+let remainingBarFill: PIXI.Graphics | null = null;
+let remainingBarText: PIXI.Text | null = null;
+let remainingPillContainer: PIXI.Container | null = null;
+let slotAlertBorder: PIXI.Graphics | null = null;
+let slotAlertMode: 'none' | 'warn' | 'danger' = 'none';
+let comboCount = 0;
+let lastMatchTime = 0;
+let levelMaxCombo = 0;
+let levelRevived = false;
+let levelStartTime = 0;
+let resultModalContainer: PIXI.Container | null = null;
+
+// 仅在开发版(develop)/体验版(trial)及本地 Web 环境开启调试菜单，正式版(release)完全隐藏
+const isDebugEnv = (() => {
+    try {
+        if (typeof wx !== 'undefined' && typeof wx.getAccountInfoSync === 'function') {
+            const env = wx.getAccountInfoSync()?.miniProgram?.envVersion;
+            return env === 'develop' || env === 'trial';
+        }
+    } catch (_) { }
+    return true;
+})();
+
 function initGameScreen() {
     const topY = sysInfo.safeArea ? Math.max(sysInfo.safeArea.top + 10, 40) : 40;
 
@@ -3628,9 +3757,27 @@ function initGameScreen() {
     levelTopBarText.position.set(screenWidth / 2, topY + 16);
     gameContainer.addChild(levelTopBarText);
 
+    // 顶部剩余方块进度胶囊（与顶部深半透明风统一）
+    remainingPillContainer = new PIXI.Container();
+    const pillW = 148;
+    const pillH = 20;
+    const pillBg = new PIXI.Graphics();
+    pillBg.beginFill(0x000000, 0.34);
+    pillBg.lineStyle(1, 0xFFFFFF, 0.4);
+    pillBg.drawRoundedRect(-pillW / 2, -pillH / 2, pillW, pillH, pillH / 2);
+    pillBg.endFill();
+    remainingBarFill = new PIXI.Graphics();
+    remainingBarText = new PIXI.Text('剩 -- 块', {
+        fontFamily: '"PingFang SC", sans-serif', fontSize: 11, fill: '#FFFFFF', fontWeight: 'bold'
+    });
+    remainingBarText.anchor.set(0.5);
+    remainingPillContainer.addChild(pillBg, remainingBarFill, remainingBarText);
+    remainingPillContainer.position.set(screenWidth / 2, topY + 46);
+    gameContainer.addChild(remainingPillContainer);
+
     dailyTimerText = new PIXI.Text('00:00', {
         fontFamily: '"Arial Rounded MT Bold", "PingFang SC", sans-serif',
-        fontSize: 18,
+        fontSize: 16,
         fill: '#FFFFFF',
         fontWeight: '900',
         stroke: '#4A6984', // 柔和的灰蓝色描边，与天空和半透明黑底座呼应
@@ -3642,7 +3789,7 @@ function initGameScreen() {
         dropShadowBlur: 2
     });
     dailyTimerText.anchor.set(0.5);
-    dailyTimerText.position.set(screenWidth / 2, topY + 48); // 下移 8 个像素，防止和顶部的胶囊底座贴得太近
+    dailyTimerText.position.set(screenWidth / 2 + pillW / 2 + 34, topY + 46);
     dailyTimerText.visible = false;
     gameContainer.addChild(dailyTimerText);
 
@@ -3650,42 +3797,30 @@ function initGameScreen() {
     // The restart button has been moved to the bottom.
 
 
-    // 计算底部槽位顶部的坐标
-    const slotBaseY = HOLDING_START_Y - SLOT_BG_HEIGHT / 2 - 10;
-    // 半透明磨砂游戏底板，自适应屏幕高度，顶端固定，底部抵住槽位上方
-    const boardBgStartY = screenHeight * 0.15;
-    const boardBgHeight = slotBaseY - boardBgStartY - 15;
+    // 去掉多余的棋盘大白框，让插画背景完整通透呼吸
 
-    const boardBg = new PIXI.Graphics();
-    boardBg.beginFill(0xFFFFFF, 0.35); // 玻璃质感
-    boardBg.drawRoundedRect(15, boardBgStartY, screenWidth - 30, boardBgHeight, 25);
-    boardBg.endFill();
-    boardBg.lineStyle(3, 0xFFFFFF, 0.7);
-    boardBg.drawRoundedRect(15, boardBgStartY, screenWidth - 30, boardBgHeight, 25);
-    gameContainer.addChild(boardBg);
-
-    // 移出区插槽底座 (放置提取出的方块)
+    // 移出区插槽底座 (通透磨砂玻璃风，放置提取出的方块)
     const extractBase = new PIXI.Graphics();
-    extractBase.beginFill(0xFFFFFF, 0.45);
-    const extractWidth = 3 * SLOT_STEP + 12;
+    const extractWidth = 3 * SLOT_STEP + 14;
+    const extractBaseX = screenWidth / 2 - extractWidth / 2;
     const extractBaseY = screenHeight * 0.15 + 16 - 10;
-    extractBase.drawRoundedRect(screenWidth / 2 - extractWidth / 2, extractBaseY, extractWidth, SLOT_BG_HEIGHT + 20, 20);
+    const extractBaseH = SLOT_BG_HEIGHT + 20;
+    extractBase.beginFill(0xFFFFFF, 0.38);
+    extractBase.drawRoundedRect(extractBaseX, extractBaseY, extractWidth, extractBaseH, 20);
     extractBase.endFill();
-    extractBase.lineStyle(2, 0xFFFFFF, 0.8);
-    extractBase.drawRoundedRect(screenWidth / 2 - extractWidth / 2 + 2, extractBaseY + 2, extractWidth - 4, SLOT_BG_HEIGHT + 16, 18);
+    extractBase.lineStyle(2, 0xFFFFFF, 0.78);
+    extractBase.drawRoundedRect(extractBaseX + 2, extractBaseY + 2, extractWidth - 4, extractBaseH - 4, 18);
     gameContainer.addChild(extractBase);
 
-    const extractStartX = screenWidth / 2 - extractWidth / 2 + 6 + SLOT_STEP / 2;
+    const extractStartX = extractBaseX + 7 + SLOT_STEP / 2;
     const extractStartY = screenHeight * 0.15 + 16 + SLOT_BG_HEIGHT / 2;
 
     for (let i = 0; i < 3; i++) {
         const slot = new PIXI.Graphics();
-        // 加深背景色并增加内边框，使槽位更加清晰可见
-        slot.beginFill(0x000000, 0.15);
-        slot.drawRoundedRect(-SLOT_BG_WIDTH / 2, -SLOT_BG_HEIGHT / 2, SLOT_BG_WIDTH, SLOT_BG_HEIGHT, 12);
+        slot.beginFill(0x000000, 0.16);
+        slot.lineStyle(1.5, 0xFFFFFF, 0.35);
+        slot.drawRoundedRect(-SLOT_BG_WIDTH / 2, -SLOT_BG_HEIGHT / 2, SLOT_BG_WIDTH, SLOT_BG_HEIGHT, 11);
         slot.endFill();
-        slot.lineStyle(2, 0x000000, 0.15);
-        slot.drawRoundedRect(-SLOT_BG_WIDTH / 2, -SLOT_BG_HEIGHT / 2, SLOT_BG_WIDTH, SLOT_BG_HEIGHT, 12);
 
         slot.x = extractStartX + i * SLOT_STEP;
         slot.y = extractStartY;
@@ -3694,46 +3829,188 @@ function initGameScreen() {
 
     gameContainer.addChild(tileContainer);
 
+    // 底部 7 格消除槽 (通透磨砂玻璃风 + 动态危急预警边框)
+    const slotWidth = HOLDING_SLOTS * SLOT_STEP + 14;
+    const slotBaseX = screenWidth / 2 - slotWidth / 2;
+    const slotBaseTopY = HOLDING_START_Y - SLOT_BG_HEIGHT / 2 - 10;
+    const slotBaseH = SLOT_BG_HEIGHT + 20;
+
     const slotBase = new PIXI.Graphics();
-    slotBase.beginFill(0xFFFFFF, 0.45); // Glassmorphism translucent white
-    const slotWidth = HOLDING_SLOTS * SLOT_STEP + 12;
-    slotBase.drawRoundedRect(screenWidth / 2 - slotWidth / 2, HOLDING_START_Y - SLOT_BG_HEIGHT / 2 - 10, slotWidth, SLOT_BG_HEIGHT + 20, 20);
+    slotBase.beginFill(0xFFFFFF, 0.42);
+    slotBase.drawRoundedRect(slotBaseX, slotBaseTopY, slotWidth, slotBaseH, 20);
     slotBase.endFill();
-    // Glass highlight
     slotBase.lineStyle(2, 0xFFFFFF, 0.8);
-    slotBase.drawRoundedRect(screenWidth / 2 - slotWidth / 2 + 2, HOLDING_START_Y - SLOT_BG_HEIGHT / 2 - 8, slotWidth - 4, SLOT_BG_HEIGHT + 16, 18);
+    slotBase.drawRoundedRect(slotBaseX + 2, slotBaseTopY + 2, slotWidth - 4, slotBaseH - 4, 18);
     gameContainer.addChild(slotBase);
 
     for (let i = 0; i < HOLDING_SLOTS; i++) {
         const slot = new PIXI.Graphics();
-        // 同样加深主槽位的清晰度
-        slot.beginFill(0x000000, 0.15);
-        slot.drawRoundedRect(-SLOT_BG_WIDTH / 2, -SLOT_BG_HEIGHT / 2, SLOT_BG_WIDTH, SLOT_BG_HEIGHT, 12);
+        slot.beginFill(0x000000, 0.18);
+        slot.lineStyle(1.5, 0xFFFFFF, 0.38);
+        slot.drawRoundedRect(-SLOT_BG_WIDTH / 2, -SLOT_BG_HEIGHT / 2, SLOT_BG_WIDTH, SLOT_BG_HEIGHT, 11);
         slot.endFill();
-        slot.lineStyle(2, 0x000000, 0.15);
-        slot.drawRoundedRect(-SLOT_BG_WIDTH / 2, -SLOT_BG_HEIGHT / 2, SLOT_BG_WIDTH, SLOT_BG_HEIGHT, 12);
 
         slot.x = HOLDING_START_X + i * SLOT_STEP;
         slot.y = HOLDING_START_Y;
         gameContainer.addChild(slot);
     }
 
-    // 道具栏 (撤销, 移出, 洗牌)
-    const propsContainer = new PIXI.Container();
-    propsContainer.y = HOLDING_START_Y + SLOT_BG_HEIGHT / 2 + 45;
+    slotAlertBorder = new PIXI.Graphics();
+    slotAlertBorder.visible = false;
+    gameContainer.addChild(slotAlertBorder);
 
-    const btnWidth = 80;
+    // 道具栏 (重置、撤销、移出、洗牌，统一轻盈磨砂玻璃胶囊 + 3D 粘土图标 + 数量/+ 角标)
+    const propsContainer = new PIXI.Container();
+    propsContainer.y = HOLDING_START_Y + SLOT_BG_HEIGHT / 2 + 44;
+
+    const btnWidth = 82;
     const btnSpacing = (screenWidth - btnWidth * 4) / 5;
 
-    const btnRestart = createPropButton('重置', '', btnSpacing + btnWidth / 2);
-    btnUndoGlobal = createPropButton('撤销', '', btnSpacing * 2 + btnWidth * 1.5, playerData.props.undo);
-    btnExtractGlobal = createPropButton('移出', '', btnSpacing * 3 + btnWidth * 2.5, playerData.props.extract);
-    btnShuffleGlobal = createPropButton('洗牌', '', btnSpacing * 4 + btnWidth * 3.5, playerData.props.shuffle);
+    const btnRestart = createPropButton('重置', '', btnSpacing + btnWidth / 2, undefined, restartIconTex);
+    btnUndoGlobal = createPropButton('撤销', '', btnSpacing * 2 + btnWidth * 1.5, playerData.props.undo, shopIconTextures[0]);
+    btnExtractGlobal = createPropButton('移出', '', btnSpacing * 3 + btnWidth * 2.5, playerData.props.extract, shopIconTextures[1]);
+    btnShuffleGlobal = createPropButton('洗牌', '', btnSpacing * 4 + btnWidth * 3.5, playerData.props.shuffle, shopIconTextures[2]);
 
     propsContainer.addChild(btnRestart, btnUndoGlobal, btnExtractGlobal, btnShuffleGlobal);
     gameContainer.addChild(propsContainer);
 
+    // 调试浮层（仅 develop / trial 可见，正式线上版完全隐藏）
+    if (isDebugEnv) {
+        const debugToggleBtn = new PIXI.Container();
+        const dtBg = new PIXI.Graphics();
+        dtBg.beginFill(0x000000, 0.45);
+        dtBg.lineStyle(1, 0xFFD54F, 0.75);
+        dtBg.drawRoundedRect(0, 0, 52, 24, 12);
+        dtBg.endFill();
+        const dtText = new PIXI.Text('调试', {
+            fontFamily: '"PingFang SC", sans-serif', fontSize: 11, fill: '#FFE082', fontWeight: 'bold'
+        });
+        dtText.anchor.set(0.5);
+        dtText.position.set(26, 12);
+        debugToggleBtn.addChild(dtBg, dtText);
+        debugToggleBtn.position.set(10, topY + 40);
+        debugToggleBtn.interactive = true;
+        debugToggleBtn.buttonMode = true;
+
+        const debugPanel = new PIXI.Container();
+        debugPanel.position.set(10, topY + 68);
+        debugPanel.visible = false;
+
+        const panelW = 196;
+        const panelH = 122;
+        const dpBg = new PIXI.Graphics();
+        dpBg.beginFill(0x1E1E1E, 0.9);
+        dpBg.lineStyle(1.5, 0xFFD54F, 0.75);
+        dpBg.drawRoundedRect(0, 0, panelW, panelH, 12);
+        dpBg.endFill();
+        dpBg.interactive = true; // 防止点击穿透到棋盘
+        debugPanel.addChild(dpBg);
+
+        const actions: Array<{ label: string; color: number; onTap: () => void }> = [
+            {
+                label: '一键通关',
+                color: 0x43A047,
+                onTap: () => {
+                    debugPanel.visible = false;
+                    handleLevelVictory();
+                }
+            },
+            {
+                label: '触发失败',
+                color: 0xE53935,
+                onTap: () => {
+                    debugPanel.visible = false;
+                    handleSlotFullFailure();
+                }
+            },
+            {
+                label: '上一关',
+                color: 0x546E7A,
+                onTap: () => {
+                    debugPanel.visible = false;
+                    currentGameMode = 'main';
+                    currentLevel = Math.max(1, currentLevel - 1);
+                    loadLevel(currentLevel);
+                }
+            },
+            {
+                label: '下一关',
+                color: 0x1E88E5,
+                onTap: () => {
+                    debugPanel.visible = false;
+                    currentGameMode = 'main';
+                    currentLevel++;
+                    loadLevel(currentLevel);
+                }
+            },
+            {
+                label: '+500金币',
+                color: 0xFB8C00,
+                onTap: () => {
+                    playerData.coins += 500;
+                    savePlayerData();
+                    if (typeof wx !== 'undefined' && wx.showToast) {
+                        wx.showToast({ title: `金币: ${playerData.coins}`, icon: 'none' });
+                    }
+                }
+            },
+            {
+                label: '道具各+5',
+                color: 0x8E24AA,
+                onTap: () => {
+                    playerData.props.undo += 5;
+                    playerData.props.extract += 5;
+                    playerData.props.shuffle += 5;
+                    if (btnUndoGlobal) btnUndoGlobal.updateCount(playerData.props.undo);
+                    if (btnExtractGlobal) btnExtractGlobal.updateCount(playerData.props.extract);
+                    if (btnShuffleGlobal) btnShuffleGlobal.updateCount(playerData.props.shuffle);
+                    savePlayerData();
+                    if (typeof wx !== 'undefined' && wx.showToast) {
+                        wx.showToast({ title: '道具各 +5', icon: 'none' });
+                    }
+                }
+            }
+        ];
+
+        actions.forEach((act, idx) => {
+            const col = idx % 2;
+            const row = Math.floor(idx / 2);
+            const ab = new PIXI.Container();
+            const bw = 86;
+            const bh = 30;
+            const abBg = new PIXI.Graphics();
+            abBg.beginFill(act.color, 0.92);
+            abBg.drawRoundedRect(0, 0, bw, bh, 8);
+            abBg.endFill();
+            const abTxt = new PIXI.Text(act.label, {
+                fontFamily: '"PingFang SC", sans-serif', fontSize: 12, fill: '#FFFFFF', fontWeight: 'bold'
+            });
+            abTxt.anchor.set(0.5);
+            abTxt.position.set(bw / 2, bh / 2);
+            ab.addChild(abBg, abTxt);
+            ab.position.set(8 + col * 94, 8 + row * 38);
+            ab.interactive = true;
+            ab.buttonMode = true;
+            ab.on('pointerup', (e: any) => {
+                if (e && e.stopPropagation) e.stopPropagation();
+                act.onTap();
+            });
+            debugPanel.addChild(ab);
+        });
+
+        debugToggleBtn.on('pointerup', (e: any) => {
+            if (e && e.stopPropagation) e.stopPropagation();
+            debugPanel.visible = !debugPanel.visible;
+            // 确保调试面板始终处于最顶层
+            gameContainer.setChildIndex(debugPanel, gameContainer.children.length - 1);
+            gameContainer.setChildIndex(debugToggleBtn, gameContainer.children.length - 1);
+        });
+
+        gameContainer.addChild(debugPanel, debugToggleBtn);
+    }
+
     const restartHandler = () => {
+        btnRestart.alpha = 1;
         const now = Date.now();
         if (now - lastGlobalBtnClickTime < 500) return;
         lastGlobalBtnClickTime = now;
@@ -3796,6 +4073,95 @@ function initGameScreen() {
                 eliminatingTiles.splice(i, 1);
             }
         }
+
+        // 更新顶部剩余方块进度条（仅数量变化时重绘）
+        if (remainingBarFill && remainingBarText && levelInitialTiles > 0 && gameContainer.visible) {
+            const remainingSet = new Set<any>([
+                ...tileContainer.children,
+                ...holdingArea,
+                ...extractedSlots.filter(Boolean)
+            ]);
+            const remaining = remainingSet.size;
+            if (remaining !== lastRemainingCount) {
+                lastRemainingCount = remaining;
+                const progress = Math.max(0, Math.min(1, 1 - remaining / levelInitialTiles));
+                const fillW = Math.round(140 * progress);
+                remainingBarFill.clear();
+                if (fillW > 2) {
+                    remainingBarFill.beginFill(0x66BB6A, 0.92);
+                    remainingBarFill.drawRoundedRect(-70, -6, Math.max(12, fillW), 12, 6);
+                    remainingBarFill.endFill();
+                }
+                remainingBarText.text = `剩 ${remaining} 块`;
+            }
+        }
+
+        // 7 格卡槽危急预警边框呼吸效果（5/7 暖橙提醒，6/7 红光脉冲）
+        if (slotAlertBorder && gameContainer.visible) {
+            const occupied = holdingArea.length;
+            const nextMode: 'none' | 'warn' | 'danger' = occupied >= 6 ? 'danger' : (occupied === 5 ? 'warn' : 'none');
+            if (nextMode !== slotAlertMode) {
+                slotAlertMode = nextMode;
+                slotAlertBorder.clear();
+                if (nextMode !== 'none') {
+                    const alertColor = nextMode === 'danger' ? 0xFF3D00 : 0xFF9800;
+                    slotAlertBorder.lineStyle(nextMode === 'danger' ? 4 : 3, alertColor, 0.95);
+                    slotAlertBorder.drawRoundedRect(slotBaseX - 1, slotBaseTopY - 1, slotWidth + 2, slotBaseH + 2, 21);
+                    slotAlertBorder.visible = true;
+                } else {
+                    slotAlertBorder.visible = false;
+                }
+            }
+            if (slotAlertMode !== 'none') {
+                const speed = slotAlertMode === 'danger' ? 0.011 : 0.0055;
+                slotAlertBorder.alpha = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(Date.now() * speed));
+            }
+        }
+
+        // 「差 1 消」呼吸金光提示：主线前 10 关常驻；11 关以后及每日擂台仅在卡槽 ≥ 5 格（危急时刻）触发救命提示
+        if (gameContainer.visible) {
+            const allowHint = (currentGameMode === 'main' && currentLevel <= 10) || holdingArea.length >= 5;
+            const slotCounts = new Map<number, number>();
+            if (allowHint) {
+                for (let i = 0; i < holdingArea.length; i++) {
+                    const ht = holdingArea[i];
+                    if (!ht.tileData.isFrozen && ht.tileState !== 'eliminating') {
+                        slotCounts.set(ht.tileType, (slotCounts.get(ht.tileType) || 0) + 1);
+                    }
+                }
+            }
+            const match2Types = new Set<number>();
+            slotCounts.forEach((cnt, tType) => {
+                if (cnt === 2) match2Types.add(tType);
+            });
+            const pulseAlpha = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(Date.now() * 0.008));
+            const boardTiles = tileContainer.children as GameTile[];
+            for (let i = 0; i < boardTiles.length; i++) {
+                const bt = boardTiles[i];
+                const shouldHint =
+                    match2Types.size > 0 &&
+                    bt.tileState === 'grid' &&
+                    !(bt as any).isCovered &&
+                    !bt.tileData.isLocked &&
+                    !bt.tileData.isBlind &&
+                    !bt.tileData.isFrozen &&
+                    match2Types.has(bt.tileType);
+                let ring = bt.getChildByName('hintRing') as PIXI.Graphics | null;
+                if (shouldHint) {
+                    if (!ring) {
+                        ring = new PIXI.Graphics();
+                        ring.name = 'hintRing';
+                        ring.lineStyle(3.2, 0xFFD54F, 1);
+                        ring.drawRoundedRect(-TILE_SIZE / 2 - 1, -TILE_SIZE / 2 - 1, TILE_SIZE + 2, TILE_SIZE + 4, 11);
+                        bt.addChild(ring);
+                    }
+                    ring.visible = true;
+                    ring.alpha = pulseAlpha;
+                } else if (ring) {
+                    ring.visible = false;
+                }
+            }
+        }
     });
 }
 
@@ -3807,6 +4173,12 @@ function loadLevel(level: number) {
     // 1. 清理旧数据
     if (gameTimerInterval) clearInterval(gameTimerInterval);
     gameTimeSeconds = 0;
+    comboCount = 0;
+    lastMatchTime = 0;
+    levelMaxCombo = 0;
+    levelRevived = false;
+    levelStartTime = Date.now();
+    closeResultModal();
 
     while (tileContainer.children.length > 0) {
         tileContainer.children[0].destroy();
@@ -3880,6 +4252,8 @@ function loadLevel(level: number) {
     // 重点：生成器内部会自动根据 totalTiles 强制分配图案种类
     // 每日擂台/主线闯关模式：固定关卡种子，确保全网一致
     const tilesData = LevelGenerator.generate(seed, totalTiles);
+    levelInitialTiles = tilesData.length;
+    lastRemainingCount = -1;
 
     tilesData.sort((a, b) => {
         if (a.z === b.z) return a.y - b.y;
@@ -4116,31 +4490,51 @@ function createTileGraphics(data: TileData, themeOverride?: any, isPreview = fal
     const emojiFontFamily = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "PingFang SC", "Microsoft YaHei", sans-serif';
 
     if (data.isLocked) {
-        const lockIcon = new PIXI.Text('🔒', { fontFamily: emojiFontFamily, fontSize: TILE_SIZE * 0.5 });
-        lockIcon.name = 'lockIcon';
-        lockIcon.anchor.set(0.5);
-        // 给锁加上一些半透明黑色底让它更明显
+        // 柔和压暗底罩 + 3D 糖果金色立体挂锁图标
         const lockBg = new PIXI.Graphics();
-        lockBg.beginFill(0x000000, 0.45);
-        lockBg.drawRoundedRect(-TILE_SIZE / 2 - 1, -TILE_SIZE / 2 - 1, TILE_SIZE + 2, TILE_SIZE + 8, 12);
+        lockBg.beginFill(0x1F1612, 0.34);
+        lockBg.drawRoundedRect(-TILE_SIZE / 2, -TILE_SIZE / 2, TILE_SIZE, TILE_SIZE + 4, 10);
         lockBg.endFill();
         lockBg.name = 'lockBg';
+
+        const lockIcon = new PIXI.Sprite(lockIconTex);
+        lockIcon.name = 'lockIcon';
+        lockIcon.anchor.set(0.5);
+        const lockSize = Math.round(TILE_SIZE * 0.72);
+        lockIcon.width = lockSize;
+        lockIcon.height = lockSize;
+        lockIcon.y = patternY;
+
         tile.addChild(lockBg, lockIcon);
     }
 
     if (data.isFrozen) {
         const iceOverlay = new PIXI.Graphics();
-        iceOverlay.beginFill(0x81D4FA, 0.4); // 冰蓝色半透明
-        iceOverlay.lineStyle(2, 0xFFFFFF, 0.8); // 白色结冰边缘
-        iceOverlay.drawRoundedRect(-TILE_SIZE / 2, -TILE_SIZE / 2, TILE_SIZE, TILE_SIZE, 12);
+        const half = TILE_SIZE / 2;
+        iceOverlay.beginFill(0x4FC3F7, 0.28);
+        iceOverlay.lineStyle(2.5, 0x29B6F6, 0.92);
+        iceOverlay.drawRoundedRect(-half + 1, -half + 1, TILE_SIZE - 2, TILE_SIZE - 2, 10);
+        iceOverlay.endFill();
+        // 两道斜向冰晶高光条，一眼区分冰冻状态
+        iceOverlay.lineStyle(0);
+        iceOverlay.beginFill(0xFFFFFF, 0.45);
+        iceOverlay.drawPolygon([-half + 6, half - 14, half - 14, -half + 6, half - 8, -half + 6, -half + 6, half - 8]);
+        iceOverlay.drawPolygon([-half + 14, half - 5, half - 5, -half + 14, half - 2, -half + 14, -half + 14, half - 2]);
         iceOverlay.endFill();
         iceOverlay.name = 'iceOverlay';
 
-        const iceIcon = new PIXI.Text('\u2744', { fontFamily: emojiFontFamily, fontSize: TILE_SIZE * 0.4 });
+        const iceIcon = new PIXI.Text('❄', {
+            fontFamily: '"PingFang SC", Arial, sans-serif',
+            fontSize: 13,
+            fill: '#FFFFFF',
+            fontWeight: 'bold',
+            stroke: '#0288D1',
+            strokeThickness: 2.5
+        });
         iceIcon.name = 'iceIcon';
-        iceIcon.alpha = 0.8;
+        iceIcon.alpha = 0.95;
         iceIcon.anchor.set(0.5);
-        iceIcon.position.set(TILE_SIZE * 0.25, -TILE_SIZE * 0.25); // 右上角提示
+        iceIcon.position.set(half - 9, -half + 9);
 
         tile.addChild(iceOverlay, iceIcon);
     }
@@ -4251,6 +4645,53 @@ function updateTileStates() {
             t1.interactive = !t1.tileData.isLocked;
         }
     });
+
+    // 更新底部盲盒叠堆顶部的剩余张数角标 (×N)
+    const blindStacks = new Map<string, { topTile: GameTile; count: number }>();
+    activeTiles.forEach(t => {
+        const existing = t.getChildByName('blindCountBadge');
+        if (existing) existing.visible = false;
+        if (t.tileState === 'grid' && t.tileData.isBlind && !extractedSlots.includes(t) && !holdingArea.includes(t)) {
+            const key = `${Math.round(t.tileData.x * 10)}_${Math.round(t.tileData.y * 10)}`;
+            const entry = blindStacks.get(key);
+            if (!entry) {
+                blindStacks.set(key, { topTile: t, count: 1 });
+            } else {
+                entry.count++;
+                if (t.tileData.z > entry.topTile.tileData.z) {
+                    entry.topTile = t;
+                }
+            }
+        }
+    });
+    blindStacks.forEach(({ topTile, count }) => {
+        if (count <= 1) return;
+        let badge = topTile.getChildByName('blindCountBadge') as PIXI.Container | null;
+        if (!badge) {
+            badge = new PIXI.Container();
+            badge.name = 'blindCountBadge';
+            const badgeBg = new PIXI.Graphics();
+            badgeBg.name = 'bg';
+            const badgeText = new PIXI.Text('', {
+                fontFamily: 'Arial, sans-serif', fontSize: 10, fill: '#FFFFFF', fontWeight: 'bold'
+            });
+            badgeText.name = 'txt';
+            badgeText.anchor.set(0.5);
+            badge.addChild(badgeBg, badgeText);
+            badge.position.set(TILE_SIZE / 2 - 11, -TILE_SIZE / 2 + 8);
+            topTile.addChild(badge);
+        }
+        const txt = badge.getChildByName('txt') as PIXI.Text;
+        const bg = badge.getChildByName('bg') as PIXI.Graphics;
+        txt.text = `×${count}`;
+        const bw = Math.max(20, txt.width + 8);
+        bg.clear();
+        bg.beginFill(0x4E342E, 0.88);
+        bg.lineStyle(1, 0xFFFFFF, 0.85);
+        bg.drawRoundedRect(-bw / 2, -7.5, bw, 15, 7.5);
+        bg.endFill();
+        badge.visible = true;
+    });
 }
 
 function onTileClicked(tile: GameTile) {
@@ -4261,6 +4702,10 @@ function onTileClicked(tile: GameTile) {
         wx.showToast({ title: '暂存区已满', icon: 'none' });
         return;
     }
+
+    // 立即隐藏被点击盲盒的堆叠角标，防止跟着飞进卡槽
+    const clickedBlindBadge = tile.getChildByName('blindCountBadge');
+    if (clickedBlindBadge) clickedBlindBadge.visible = false;
 
     // 如果是从移出区点击的，清空对应的插槽
     const extIdx = extractedSlots.indexOf(tile);
@@ -4475,6 +4920,96 @@ function playVfx(type: string, x: number, y: number) {
     app.ticker.add(animate);
 }
 
+function spawnFloatingTip(x: number, y: number, textStr: string, color = '#FFFFFF') {
+    const popup = new PIXI.Container();
+    popup.position.set(x, y);
+
+    const txt = new PIXI.Text(textStr, {
+        fontFamily: '"PingFang SC", Arial, sans-serif',
+        fontSize: 13,
+        fill: color,
+        fontWeight: 'bold',
+        stroke: '#3E2723',
+        strokeThickness: 3,
+        dropShadow: true,
+        dropShadowColor: '#000000',
+        dropShadowAlpha: 0.25,
+        dropShadowDistance: 1,
+        dropShadowBlur: 2
+    });
+    txt.anchor.set(0.5);
+    popup.addChild(txt);
+    popup.scale.set(0.6);
+    gameContainer.addChild(popup);
+
+    let life = 1.0;
+    let age = 0;
+    const animate = (delta: number) => {
+        age += delta;
+        popup.y -= 0.9 * delta;
+        if (age < 6) {
+            const t = age / 6;
+            popup.scale.set(0.6 + 0.48 * Math.sin(t * Math.PI * 0.5));
+        } else if (age < 10) {
+            popup.scale.set(1.08 - 0.08 * ((age - 6) / 4));
+        }
+        life -= 0.024 * delta;
+        popup.alpha = Math.max(0, Math.min(1, life * 1.5));
+        if (life <= 0) {
+            app.ticker.remove(animate);
+            popup.destroy({ children: true });
+        }
+    };
+    app.ticker.add(animate);
+}
+
+function spawnComboPopup(x: number, y: number, combo: number, bonusCoins: number) {
+    const popup = new PIXI.Container();
+    popup.position.set(x, y);
+
+    const textStr = bonusCoins > 0 ? `Combo ×${combo}! +${bonusCoins}金币` : `Combo ×${combo}!`;
+    const color = combo >= 4 ? '#FF7043' : (combo === 3 ? '#FFD54F' : '#FFFFFF');
+    const txt = new PIXI.Text(textStr, {
+        fontFamily: '"Arial Rounded MT Bold", "PingFang SC", sans-serif',
+        fontSize: combo >= 4 ? 22 : 19,
+        fill: color,
+        fontWeight: '900',
+        stroke: '#4E342E',
+        strokeThickness: 4,
+        dropShadow: true,
+        dropShadowColor: '#000000',
+        dropShadowAlpha: 0.28,
+        dropShadowDistance: 2,
+        dropShadowBlur: 3
+    });
+    txt.anchor.set(0.5);
+    popup.addChild(txt);
+    popup.scale.set(0.45);
+    gameContainer.addChild(popup);
+
+    let life = 1.0;
+    let age = 0;
+    const animate = (delta: number) => {
+        age += delta;
+        popup.y -= 1.35 * delta;
+        if (age < 7) {
+            const t = age / 7;
+            const s = 0.45 + 0.72 * Math.sin(t * Math.PI * 0.5);
+            popup.scale.set(s);
+        } else if (age < 13) {
+            const t = (age - 7) / 6;
+            popup.scale.set(1.17 - 0.17 * t);
+        }
+        life -= 0.022 * delta;
+        popup.alpha = Math.max(0, Math.min(1, life * 1.4));
+        if (life <= 0) {
+            app.ticker.remove(animate);
+            popup.destroy({ children: true });
+        }
+    };
+    app.ticker.add(animate);
+}
+
 function checkMatch() {
     let matchedType = -1;
     let tilesToRemove: GameTile[] = [];
@@ -4497,6 +5032,25 @@ function checkMatch() {
 
     if (matchedType !== -1) {
         moveHistory.length = 0; // 消除发生后无法撤销
+
+        // 连消 Combo 计算与金币奖励（4.5s 内连续消除累加；≥3 连击每次额外奖 5~15 金币）
+        const nowMatch = Date.now();
+        if (nowMatch - lastMatchTime <= 4500) {
+            comboCount++;
+        } else {
+            comboCount = 1;
+        }
+        lastMatchTime = nowMatch;
+        if (comboCount > levelMaxCombo) levelMaxCombo = comboCount;
+        const midTileForCombo = tilesToRemove[1];
+        if (comboCount >= 2 && midTileForCombo) {
+            const bonusCoins = comboCount >= 3 ? Math.min(15, (comboCount - 2) * 5) : 0;
+            if (bonusCoins > 0) {
+                playerData.coins += bonusCoins;
+                savePlayerData();
+            }
+            spawnComboPopup(midTileForCombo.x, midTileForCombo.y - 38, comboCount, bonusCoins);
+        }
 
         // 播放消除音效与震动
         playClearSFX();
@@ -4541,11 +5095,8 @@ function checkMatch() {
             if (lockIcon) target.removeChild(lockIcon);
             if (lockBg) target.removeChild(lockBg);
 
-            if (lockedTiles.length - 1 > 0) {
-                wx.showToast({ title: `🔓 解锁 1 个！(还剩 ${lockedTiles.length - 1} 个)`, icon: 'none' });
-            } else {
-                wx.showToast({ title: `🔓 所有锁链已解除！`, icon: 'none' });
-            }
+            const remLocked = lockedTiles.length - 1;
+            spawnFloatingTip(target.x, target.y - 26, remLocked > 0 ? `解锁! 剩${remLocked}` : '全部解锁!', '#FFD54F');
             updateTileStates(); // 立即让解开的方块变得可点击
         }
 
@@ -4558,62 +5109,17 @@ function checkMatch() {
                 const iceIcon = t.getChildByName('iceIcon');
                 if (iceOverlay) t.removeChild(iceOverlay);
                 if (iceIcon) t.removeChild(iceIcon);
+                spawnFloatingTip(t.x, t.y - 26, '破冰!', '#81D4FA');
                 unfreezedAny = true;
             }
         });
         if (unfreezedAny) {
-            setTimeout(() => wx.showToast({ title: '🧊 冰块碎裂！', icon: 'none' }), 500);
             // 冰块融化后，可能会立刻触发新的连环消除（因为之前因为被冻住没能消除）
             setTimeout(() => checkMatch(), 300);
         }
 
         if (tileContainer.children.length === 0 && holdingArea.length === 0 && extractedSlots.filter(t => t).length === 0) {
-            // Victory
-            if (gameTimerInterval) clearInterval(gameTimerInterval);
-
-            setTimeout(() => {
-                if (currentGameMode === 'main') {
-                    currentLevel++;
-                    playerData.level = Math.max(playerData.level || 1, currentLevel);
-                    savePlayerData('main', undefined, true);
-                    wx.showModal({
-                        title: '过关！',
-                        content: `太棒了，即将进入第 ${currentLevel} 关`,
-                        showCancel: false,
-                        success: () => loadLevel(currentLevel)
-                    });
-                } else {
-                    playerData.coins += 100;
-                    savePlayerData('daily', gameTimeSeconds, true);
-
-                    if (typeof wx !== 'undefined' && wx.setUserCloudStorage) {
-                        wx.setUserCloudStorage({
-                            KVDataList: [{ key: `daily_score_${getTodayString()}`, value: gameTimeSeconds.toString() }]
-                        });
-                    }
-
-                    const m = Math.floor(gameTimeSeconds / 60).toString().padStart(2, '0');
-                    const s = (gameTimeSeconds % 60).toString().padStart(2, '0');
-                    wx.showModal({
-                        title: '擂台通关！',
-                        content: `太强了！你战胜了今天的魔鬼盘面！\n用时: ${m}:${s}\n奖励: 100 金币`,
-                        cancelText: '返回',
-                        confirmText: '炫耀一下',
-                        success: (res: any) => {
-                            if (res.confirm) {
-                                if (typeof wx !== 'undefined' && wx.shareAppMessage) {
-                                    wx.shareAppMessage({
-                                        title: `我用时${m}分${s}秒通关了今天的魔鬼擂台，不服来战！`
-                                    });
-                                }
-                            }
-                            gameContainer.visible = false;
-                            homeContainer.visible = true;
-                            updateGlobalBackground(false);
-                        }
-                    });
-                }
-            }, 500);
+            handleLevelVictory();
         }
     } else {
         const allSettled = holdingArea.every(t => t.tileState === 'slot');
@@ -4624,108 +5130,767 @@ function checkMatch() {
             if (exploded) {
                 if (gameTimerInterval) clearInterval(gameTimerInterval);
                 if (wx.vibrateLong) wx.vibrateLong();
-                wx.showModal({
-                    title: '💥 炸弹爆炸',
-                    content: '未能在规定步数内拆除炸弹，挑战失败！',
-                    showCancel: false,
-                    success: () => loadLevel(currentGameMode === 'daily' ? -1 : currentLevel)
+                showResultModal({
+                    type: 'fail',
+                    title: '炸弹爆炸',
+                    subtitle: '未能在规定步数内拆除炸弹',
+                    primaryText: '重新挑战',
+                    onPrimary: () => loadLevel(currentGameMode === 'daily' ? -1 : currentLevel)
                 });
             } else if (holdingArea.length >= HOLDING_SLOTS) {
-                const pauseTime = Date.now();
-                if (gameTimerInterval) clearInterval(gameTimerInterval);
-                if (wx.vibrateLong) wx.vibrateLong();
-
-                const emptySlotIndices: number[] = [];
-                for (let i = 0; i < extractedSlots.length; i++) {
-                    if (!extractedSlots[i]) emptySlotIndices.push(i);
-                }
-
-                if (emptySlotIndices.length > 0) {
-                    wx.showModal({
-                        title: '挑战失败',
-                        content: '暂存区已满！是否观看视频广告复活（移出部分方块）？',
-                        confirmText: '看视频',
-                        cancelText: '重新挑战',
-                        success: (res: any) => {
-                            if (res.confirm) {
-                                checkAndWatchAd(() => {
-                                    playerData.props.extract++;
-                                    performExtract();
-
-                                    if (currentGameMode === 'daily') {
-                                        gameStartTime += (Date.now() - pauseTime);
-                                        gameTimerInterval = setInterval(() => {
-                                            gameTimeSeconds = Math.floor((Date.now() - gameStartTime) / 1000);
-                                            const m = Math.floor(gameTimeSeconds / 60).toString().padStart(2, '0');
-                                            const s = (gameTimeSeconds % 60).toString().padStart(2, '0');
-                                            if (dailyTimerText) dailyTimerText.text = `${m}:${s}`;
-                                        }, 1000);
-                                    }
-
-                                    if (typeof wx !== 'undefined') {
-                                        wx.showToast({ title: '复活成功！', icon: 'success' });
-                                    }
-                                }, () => {
-                                    setTimeout(() => checkMatch(), 500);
-                                });
-                            } else {
-                                loadLevel(currentGameMode === 'daily' ? -1 : currentLevel);
-                            }
-                        }
-                    });
-                } else {
-                    wx.showModal({
-                        title: '挑战失败',
-                        content: '暂存区已满，点击确定重新挑战本关',
-                        showCancel: false,
-                        success: () => loadLevel(currentGameMode === 'daily' ? -1 : currentLevel)
-                    });
-                }
+                handleSlotFullFailure();
             }
         }
     }
 }
 
-function createPropButton(name: string, icon: string, x: number, count?: number) {
+function closeResultModal() {
+    if (resultModalContainer) {
+        if (resultModalContainer.parent) {
+            resultModalContainer.parent.removeChild(resultModalContainer);
+        }
+        resultModalContainer.destroy({ children: true });
+        resultModalContainer = null;
+    }
+}
+
+function getCurrentRemainingTiles(): number {
+    const remainingSet = new Set<any>([
+        ...tileContainer.children,
+        ...holdingArea,
+        ...extractedSlots.filter(Boolean)
+    ]);
+    return remainingSet.size;
+}
+
+function showResultModal(opts: {
+    type: 'victory' | 'fail';
+    title: string;
+    subtitle?: string;
+    stars?: number;
+    stats?: Array<{ label: string; value: string }>;
+    primaryText: string;
+    primaryColor?: number;
+    secondaryText?: string;
+    onPrimary: () => void;
+    onSecondary?: () => void;
+}) {
+    closeResultModal();
+
+    const modal = new PIXI.Container();
+    resultModalContainer = modal;
+
+    // 半透明遮罩（拦截下层点击）
+    const overlay = new PIXI.Graphics();
+    overlay.beginFill(0x000000, 0.56);
+    overlay.drawRect(0, 0, screenWidth, screenHeight);
+    overlay.endFill();
+    overlay.interactive = true;
+    modal.addChild(overlay);
+
+    const card = new PIXI.Container();
+    card.position.set(screenWidth / 2, screenHeight / 2);
+    modal.addChild(card);
+
+    const panelW = Math.min(screenWidth * 0.84, 316);
+    const hasStats = opts.stats && opts.stats.length > 0;
+    const hasStars = opts.type === 'victory' && (opts.stars ?? 0) > 0;
+    const hasSecondary = Boolean(opts.secondaryText && opts.onSecondary);
+    const panelH =
+        (hasStars ? 64 : 18) +
+        (opts.subtitle ? 36 : 0) +
+        (hasStats ? 86 : 0) +
+        (hasSecondary ? 104 : 66) +
+        38;
+
+    // 立体暖棕阴影 + 奶油主面板
+    const panelBg = new PIXI.Graphics();
+    panelBg.beginFill(0x4E342E, 0.34);
+    panelBg.drawRoundedRect(-panelW / 2 + 2, -panelH / 2 + 6, panelW, panelH, 24);
+    panelBg.endFill();
+    panelBg.beginFill(0xFFFDF5);
+    panelBg.lineStyle(4, opts.type === 'victory' ? 0x8D6E63 : 0xA1887F);
+    panelBg.drawRoundedRect(-panelW / 2, -panelH / 2, panelW, panelH, 24);
+    panelBg.endFill();
+    panelBg.lineStyle(2, 0xFFE0B2, 0.85);
+    panelBg.drawRoundedRect(-panelW / 2 + 7, -panelH / 2 + 7, panelW - 14, panelH - 14, 18);
+    card.addChild(panelBg);
+
+    // 顶部木牌标题
+    const headerW = 166;
+    const headerH = 40;
+    const headerBg = new PIXI.Graphics();
+    headerBg.beginFill(opts.type === 'victory' ? 0xFF9800 : 0xE57373);
+    headerBg.lineStyle(2.5, 0xFFFFFF, 0.96);
+    headerBg.drawRoundedRect(-headerW / 2, -panelH / 2 - headerH / 2, headerW, headerH, headerH / 2);
+    headerBg.endFill();
+    const headerTxt = new PIXI.Text(opts.title, {
+        fontFamily: '"PingFang SC", sans-serif', fontSize: 18, fill: '#FFFFFF', fontWeight: 'bold'
+    });
+    headerTxt.anchor.set(0.5);
+    headerTxt.position.set(0, -panelH / 2);
+    card.addChild(headerBg, headerTxt);
+
+    let cursorY = -panelH / 2 + 34;
+
+    // 胜利 3 颗 Q 弹金星
+    if (hasStars) {
+        const starCount = opts.stars || 3;
+        const starNodes: PIXI.Text[] = [];
+        for (let i = 0; i < 3; i++) {
+            const lit = i < starCount;
+            const s = new PIXI.Text('★', {
+                fontFamily: 'Arial, sans-serif',
+                fontSize: i === 1 ? 42 : 34,
+                fill: lit ? '#FFD54F' : '#E0D6CC',
+                stroke: lit ? '#8D6E63' : '#C8BEB4',
+                strokeThickness: 3
+            });
+            s.anchor.set(0.5);
+            s.position.set((i - 1) * 52, cursorY + (i === 1 ? 14 : 20));
+            s.scale.set(0.2);
+            card.addChild(s);
+            starNodes.push(s);
+        }
+        // 依次弹入
+        let elapsed = 0;
+        const starAnim = (delta: number) => {
+            if (!modal.parent) {
+                app.ticker.remove(starAnim);
+                return;
+            }
+            elapsed += delta;
+            let done = true;
+            starNodes.forEach((node, idx) => {
+                const local = elapsed - idx * 5;
+                if (local <= 0) {
+                    done = false;
+                    return;
+                }
+                if (local < 10) {
+                    done = false;
+                    const t = local / 10;
+                    node.scale.set(0.2 + 0.98 * Math.sin(t * Math.PI * 0.5));
+                } else if (local < 15) {
+                    done = false;
+                    node.scale.set(1.18 - 0.18 * ((local - 10) / 5));
+                } else {
+                    node.scale.set(1);
+                }
+            });
+            if (done) app.ticker.remove(starAnim);
+        };
+        app.ticker.add(starAnim);
+        cursorY += 56;
+    }
+
+    if (opts.subtitle) {
+        const subTxt = new PIXI.Text(opts.subtitle, {
+            fontFamily: '"PingFang SC", sans-serif',
+            fontSize: 15,
+            fill: opts.type === 'victory' ? '#5D4037' : '#6D4C41',
+            fontWeight: 'bold',
+            align: 'center'
+        });
+        subTxt.anchor.set(0.5);
+        subTxt.position.set(0, cursorY + 12);
+        card.addChild(subTxt);
+        cursorY += 36;
+    }
+
+    // 结算数据卡片
+    if (hasStats && opts.stats) {
+        const statW = panelW - 44;
+        const statH = 68;
+        const statBg = new PIXI.Graphics();
+        statBg.beginFill(0xF5EFE6);
+        statBg.lineStyle(1.5, 0xE0D4C3);
+        statBg.drawRoundedRect(-statW / 2, cursorY + 4, statW, statH, 14);
+        statBg.endFill();
+        card.addChild(statBg);
+
+        const colW = statW / opts.stats.length;
+        opts.stats.forEach((st, idx) => {
+            const cx = -statW / 2 + colW * (idx + 0.5);
+            const lbl = new PIXI.Text(st.label, {
+                fontFamily: '"PingFang SC", sans-serif', fontSize: 12, fill: '#8D6E63', fontWeight: 'bold'
+            });
+            lbl.anchor.set(0.5);
+            lbl.position.set(cx, cursorY + 24);
+            const val = new PIXI.Text(st.value, {
+                fontFamily: '"Arial Rounded MT Bold", "PingFang SC", sans-serif',
+                fontSize: 17,
+                fill: '#4E342E',
+                fontWeight: '900'
+            });
+            val.anchor.set(0.5);
+            val.position.set(cx, cursorY + 49);
+            card.addChild(lbl, val);
+        });
+        cursorY += 86;
+    }
+
+    const createModalBtn = (label: string, color: number, y: number, w: number, h: number, onTap: () => void) => {
+        const b = new PIXI.Container();
+        b.position.set(0, y);
+        const bg = new PIXI.Graphics();
+        bg.beginFill(0x000000, 0.16);
+        bg.drawRoundedRect(-w / 2, -h / 2 + 4, w, h, h / 2);
+        bg.endFill();
+        bg.beginFill(color);
+        bg.lineStyle(2, 0xFFFFFF, 0.92);
+        bg.drawRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+        bg.endFill();
+        const t = new PIXI.Text(label, {
+            fontFamily: '"PingFang SC", sans-serif', fontSize: 16, fill: '#FFFFFF', fontWeight: 'bold'
+        });
+        t.anchor.set(0.5);
+        b.addChild(bg, t);
+        b.interactive = true;
+        b.buttonMode = true;
+        b.on('pointerdown', () => b.scale.set(0.95));
+        b.on('pointerupoutside', () => b.scale.set(1));
+        b.on('pointerup', (e: any) => {
+            if (e && e.stopPropagation) e.stopPropagation();
+            b.scale.set(1);
+            closeResultModal();
+            onTap();
+        });
+        return b;
+    };
+
+    const btnW = panelW - 56;
+    const primaryBtn = createModalBtn(
+        opts.primaryText,
+        opts.primaryColor ?? (opts.type === 'victory' ? 0x66BB6A : 0xFF9800),
+        cursorY + 28,
+        btnW,
+        44,
+        opts.onPrimary
+    );
+    card.addChild(primaryBtn);
+
+    if (hasSecondary && opts.secondaryText && opts.onSecondary) {
+        const secBtn = createModalBtn(opts.secondaryText, 0xB0A295, cursorY + 80, btnW, 38, opts.onSecondary);
+        card.addChild(secBtn);
+    }
+
+    // 卡片整体 Q 弹入场
+    card.scale.set(0.7);
+    let openAge = 0;
+    const openAnim = (delta: number) => {
+        if (!modal.parent) {
+            app.ticker.remove(openAnim);
+            return;
+        }
+        openAge += delta;
+        if (openAge < 9) {
+            const t = openAge / 9;
+            card.scale.set(0.7 + 0.34 * Math.sin(t * Math.PI * 0.5));
+        } else {
+            card.scale.set(1);
+            app.ticker.remove(openAnim);
+        }
+    };
+    app.ticker.add(openAnim);
+
+    gameContainer.addChild(modal);
+}
+
+function getLevelStarCount(lv: number): number {
+    if (lv >= (playerData.level || 1)) return 0;
+    const saved = playerData.levelStars?.[String(lv)];
+    if (typeof saved === 'number' && saved > 0) return Math.min(3, saved);
+    return 3; // 兼容老玩家历史已通关关卡默认 3 星
+}
+
+function getTotalEarnedStars(): number {
+    const maxCleared = Math.max(0, (playerData.level || 1) - 1);
+    let total = 0;
+    for (let lv = 1; lv <= maxCleared; lv++) {
+        total += getLevelStarCount(lv);
+    }
+    return total;
+}
+
+let levelSelectContainer: PIXI.Container | null = null;
+function closeLevelSelectModal() {
+    if (levelSelectContainer) {
+        if (levelSelectContainer.parent) levelSelectContainer.parent.removeChild(levelSelectContainer);
+        levelSelectContainer.destroy({ children: true });
+        levelSelectContainer = null;
+    }
+}
+
+function openLevelSelectModal(page?: number) {
+    closeLevelSelectModal();
+    const PER_PAGE = 20;
+    const maxLevel = Math.max(1, playerData.level || 1);
+    let currentPage = page ?? Math.floor((maxLevel - 1) / PER_PAGE);
+
+    const modal = new PIXI.Container();
+    levelSelectContainer = modal;
+
+    const overlay = new PIXI.Graphics();
+    overlay.beginFill(0x000000, 0.55);
+    overlay.drawRect(0, 0, screenWidth, screenHeight);
+    overlay.endFill();
+    overlay.interactive = true;
+    overlay.on('pointerup', closeLevelSelectModal);
+    modal.addChild(overlay);
+
+    const panelW = Math.min(screenWidth * 0.92, 360);
+    const panelH = 496;
+    const panelX = (screenWidth - panelW) / 2;
+    const panelY = Math.max((sysInfo.safeArea?.top || 0) + 46, (screenHeight - panelH) / 2);
+
+    const panelBg = new PIXI.Graphics();
+    panelBg.beginFill(0x4E342E, 0.3);
+    panelBg.drawRoundedRect(panelX + 2, panelY + 6, panelW, panelH, 24);
+    panelBg.endFill();
+    panelBg.beginFill(0xFFFDF5);
+    panelBg.lineStyle(4, 0x8D6E63);
+    panelBg.drawRoundedRect(panelX, panelY, panelW, panelH, 24);
+    panelBg.endFill();
+    panelBg.lineStyle(2, 0xFFE0B2, 0.8);
+    panelBg.drawRoundedRect(panelX + 8, panelY + 8, panelW - 16, panelH - 16, 18);
+    panelBg.interactive = true;
+    modal.addChild(panelBg);
+
+    // 顶部标题木牌
+    const headerBg = new PIXI.Graphics();
+    headerBg.beginFill(0x8D6E63);
+    headerBg.lineStyle(2.5, 0xFFFFFF, 0.95);
+    headerBg.drawRoundedRect(screenWidth / 2 - 78, panelY - 20, 156, 40, 20);
+    headerBg.endFill();
+    const headerTxt = new PIXI.Text('关卡选择', {
+        fontFamily: '"PingFang SC", sans-serif', fontSize: 18, fill: '#FFFFFF', fontWeight: 'bold'
+    });
+    headerTxt.anchor.set(0.5);
+    headerTxt.position.set(screenWidth / 2, panelY);
+    modal.addChild(headerBg, headerTxt);
+
+    // 右上角关闭按钮
+    const closeBtn = new PIXI.Container();
+    closeBtn.position.set(panelX + panelW - 8, panelY + 8);
+    const closeBg = new PIXI.Graphics();
+    closeBg.beginFill(0xFF5252);
+    closeBg.lineStyle(2.5, 0xFFFFFF);
+    closeBg.drawCircle(0, 0, 16);
+    closeBg.endFill();
+    const closeTxt = new PIXI.Text('×', {
+        fontFamily: 'Arial, sans-serif', fontSize: 22, fill: '#FFFFFF', fontWeight: 'bold'
+    });
+    closeTxt.anchor.set(0.5);
+    closeTxt.position.set(0, -1);
+    closeBtn.addChild(closeBg, closeTxt);
+    closeBtn.interactive = true;
+    closeBtn.buttonMode = true;
+    closeBtn.on('pointerup', closeLevelSelectModal);
+    modal.addChild(closeBtn);
+
+    // 星级宝箱进度条（每 60 星可领取一次奖励，刚好对应 1 整页 20 关满星）
+    const STARS_PER_CHEST = 60;
+    const chestCard = new PIXI.Container();
+    const chestW = panelW - 36;
+    const chestH = 54;
+    chestCard.position.set(panelX + 18, panelY + 34);
+    const chestBg = new PIXI.Graphics();
+    chestBg.beginFill(0xF5EFE6);
+    chestBg.lineStyle(1.5, 0xE0D4C3);
+    chestBg.drawRoundedRect(0, 0, chestW, chestH, 14);
+    chestBg.endFill();
+    chestCard.addChild(chestBg);
+
+    const totalStars = getTotalEarnedStars();
+    const claimed = playerData.starChestClaimed || 0;
+    const nextGoal = (claimed + 1) * STARS_PER_CHEST;
+    const canClaim = totalStars >= nextGoal;
+
+    const starInfoTxt = new PIXI.Text(`★ 总星数: ${totalStars}   宝箱进度: ${Math.min(totalStars, nextGoal)}/${nextGoal}`, {
+        fontFamily: '"PingFang SC", sans-serif', fontSize: 12, fill: '#5D4037', fontWeight: 'bold'
+    });
+    starInfoTxt.position.set(12, 9);
+    chestCard.addChild(starInfoTxt);
+
+    const barW = chestW - 110;
+    const barTrack = new PIXI.Graphics();
+    barTrack.beginFill(0xE0D6CC);
+    barTrack.drawRoundedRect(12, 33, barW, 10, 5);
+    barTrack.endFill();
+    const ratio = Math.min(1, (totalStars - claimed * STARS_PER_CHEST) / STARS_PER_CHEST);
+    if (ratio > 0) {
+        barTrack.beginFill(canClaim ? 0xFF9800 : 0xFFD54F);
+        barTrack.drawRoundedRect(12, 33, Math.max(10, barW * ratio), 10, 5);
+        barTrack.endFill();
+    }
+    chestCard.addChild(barTrack);
+
+    const claimBtn = new PIXI.Container();
+    claimBtn.position.set(chestW - 48, chestH / 2);
+    const cbBg = new PIXI.Graphics();
+    cbBg.beginFill(canClaim ? 0xFF9800 : 0xC8BEB4);
+    cbBg.lineStyle(1.5, 0xFFFFFF, 0.9);
+    cbBg.drawRoundedRect(-38, -16, 76, 32, 16);
+    cbBg.endFill();
+    const cbTxt = new PIXI.Text(canClaim ? '领宝箱' : '待解锁', {
+        fontFamily: '"PingFang SC", sans-serif', fontSize: 12, fill: '#FFFFFF', fontWeight: 'bold'
+    });
+    cbTxt.anchor.set(0.5);
+    claimBtn.addChild(cbBg, cbTxt);
+    if (canClaim) {
+        claimBtn.interactive = true;
+        claimBtn.buttonMode = true;
+        claimBtn.on('pointerup', () => {
+            playerData.starChestClaimed = (playerData.starChestClaimed || 0) + 1;
+            playerData.coins += 80;
+            const randIdx = Math.floor(Math.random() * 3);
+            const propNames = ['撤回', '移出', '洗牌'];
+            if (randIdx === 0) playerData.props.undo++;
+            else if (randIdx === 1) playerData.props.extract++;
+            else playerData.props.shuffle++;
+            savePlayerData('main', undefined, true);
+            if (btnUndoGlobal) btnUndoGlobal.updateCount(playerData.props.undo);
+            if (btnExtractGlobal) btnExtractGlobal.updateCount(playerData.props.extract);
+            if (btnShuffleGlobal) btnShuffleGlobal.updateCount(playerData.props.shuffle);
+            if (typeof wx !== 'undefined' && wx.showToast) {
+                wx.showToast({ title: `获得 80金币 + ${propNames[randIdx]}×1`, icon: 'none' });
+            }
+            openLevelSelectModal(currentPage);
+        });
+    }
+    chestCard.addChild(claimBtn);
+    modal.addChild(chestCard);
+
+    // 4×5 关卡网格 (每页 20 关)
+    const gridStartX = panelX + 20;
+    const gridStartY = panelY + 104;
+    const cols = 4;
+    const gap = 10;
+    const cellW = (panelW - 40 - gap * (cols - 1)) / cols;
+    const cellH = 58;
+    const startLv = currentPage * PER_PAGE + 1;
+
+    for (let i = 0; i < PER_PAGE; i++) {
+        const lv = startLv + i;
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const cx = gridStartX + col * (cellW + gap);
+        const cy = gridStartY + row * (cellH + 10);
+
+        const isCleared = lv < maxLevel;
+        const isCurrent = lv === maxLevel;
+        const isLocked = lv > maxLevel;
+
+        const cell = new PIXI.Container();
+        cell.position.set(cx, cy);
+
+        const bg = new PIXI.Graphics();
+        if (isCurrent) {
+            bg.beginFill(0xFFF3E0);
+            bg.lineStyle(2.5, 0xFF9800);
+        } else if (isCleared) {
+            bg.beginFill(0xFFFFFF);
+            bg.lineStyle(1.5, 0xD7CCC8);
+        } else {
+            bg.beginFill(0xEDE7DF);
+            bg.lineStyle(1.5, 0xD6CEC5);
+        }
+        bg.drawRoundedRect(0, 0, cellW, cellH, 12);
+        bg.endFill();
+        cell.addChild(bg);
+
+        const numTxt = new PIXI.Text(`${lv}`, {
+            fontFamily: '"Arial Rounded MT Bold", "PingFang SC", sans-serif',
+            fontSize: 18,
+            fill: isLocked ? '#A19991' : (isCurrent ? '#E65100' : '#4E342E'),
+            fontWeight: 'bold'
+        });
+        numTxt.anchor.set(0.5);
+        numTxt.position.set(cellW / 2, isCleared ? 22 : 29);
+        cell.addChild(numTxt);
+
+        if (isCleared) {
+            const stars = getLevelStarCount(lv);
+            const starStr = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+            const stTxt = new PIXI.Text(starStr, {
+                fontFamily: 'Arial, sans-serif', fontSize: 12, fill: '#FFB300'
+            });
+            stTxt.anchor.set(0.5);
+            stTxt.position.set(cellW / 2, 43);
+            cell.addChild(stTxt);
+        } else if (isCurrent) {
+            const curTag = new PIXI.Text('当前', {
+                fontFamily: '"PingFang SC", sans-serif', fontSize: 10, fill: '#FF9800', fontWeight: 'bold'
+            });
+            curTag.anchor.set(0.5);
+            curTag.position.set(cellW / 2, 45);
+            cell.addChild(curTag);
+        }
+
+        if (!isLocked) {
+            cell.interactive = true;
+            cell.buttonMode = true;
+            cell.on('pointerup', () => {
+                closeLevelSelectModal();
+                currentGameMode = 'main';
+                currentLevel = lv;
+                homeContainer.visible = false;
+                gameContainer.visible = true;
+                updateGlobalBackground(true, currentLevel);
+                loadLevel(currentLevel);
+            });
+        }
+        modal.addChild(cell);
+    }
+
+    // 底部翻页栏
+    const navY = panelY + panelH - 36;
+    const makeNavBtn = (label: string, x: number, enabled: boolean, onTap: () => void) => {
+        const b = new PIXI.Container();
+        b.position.set(x, navY);
+        const bg = new PIXI.Graphics();
+        bg.beginFill(enabled ? 0x8D6E63 : 0xD6CEC5);
+        bg.drawRoundedRect(-38, -15, 76, 30, 15);
+        bg.endFill();
+        const t = new PIXI.Text(label, {
+            fontFamily: '"PingFang SC", sans-serif', fontSize: 12, fill: '#FFFFFF', fontWeight: 'bold'
+        });
+        t.anchor.set(0.5);
+        b.addChild(bg, t);
+        if (enabled) {
+            b.interactive = true;
+            b.buttonMode = true;
+            b.on('pointerup', onTap);
+        }
+        return b;
+    };
+
+    const pageRangeTxt = new PIXI.Text(`第 ${startLv} - ${startLv + PER_PAGE - 1} 关`, {
+        fontFamily: '"PingFang SC", sans-serif',
+        fontSize: 13,
+        fill: '#5D4037',
+        fontWeight: 'bold'
+    });
+    pageRangeTxt.anchor.set(0.5);
+    pageRangeTxt.position.set(screenWidth / 2, navY);
+
+    modal.addChild(
+        makeNavBtn('上一页', panelX + 62, currentPage > 0, () => openLevelSelectModal(currentPage - 1)),
+        pageRangeTxt,
+        makeNavBtn('下一页', panelX + panelW - 62, true, () => openLevelSelectModal(currentPage + 1))
+    );
+
+    homeContainer.addChild(modal);
+}
+
+function handleLevelVictory() {
+    if (gameTimerInterval) clearInterval(gameTimerInterval);
+
+    setTimeout(() => {
+        if (currentGameMode === 'main') {
+            const clearedLevel = currentLevel;
+            const earnedStars = levelRevived ? 2 : 3;
+            const isFirstClear = clearedLevel >= (playerData.level || 1);
+            if (!playerData.levelStars) playerData.levelStars = {};
+            playerData.levelStars[String(clearedLevel)] = Math.max(playerData.levelStars[String(clearedLevel)] || 0, earnedStars);
+            const bonusCoins = isFirstClear ? 20 : 0;
+            if (bonusCoins > 0) playerData.coins += bonusCoins;
+            currentLevel++;
+            playerData.level = Math.max(playerData.level || 1, currentLevel);
+            savePlayerData('main', undefined, true);
+            const elapsedSec = Math.max(0, Math.floor((Date.now() - levelStartTime) / 1000));
+            const mm = Math.floor(elapsedSec / 60).toString().padStart(2, '0');
+            const ss = (elapsedSec % 60).toString().padStart(2, '0');
+            showResultModal({
+                type: 'victory',
+                title: `第 ${clearedLevel} 关通关`,
+                stars: earnedStars,
+                stats: [
+                    { label: '通关用时', value: `${mm}:${ss}` },
+                    { label: '最高连击', value: levelMaxCombo >= 2 ? `×${levelMaxCombo}` : '×1' },
+                    { label: '奖励', value: bonusCoins > 0 ? `+${bonusCoins}` : '已领' }
+                ],
+                primaryText: `进入第 ${currentLevel} 关`,
+                primaryColor: 0x66BB6A,
+                secondaryText: earnedStars < 3 ? '重玩本关' : undefined,
+                onPrimary: () => loadLevel(currentLevel),
+                onSecondary: earnedStars < 3 ? () => {
+                    currentLevel = clearedLevel;
+                    loadLevel(clearedLevel);
+                } : undefined
+            });
+        } else {
+            playerData.coins += 100;
+            savePlayerData('daily', gameTimeSeconds, true);
+
+            if (typeof wx !== 'undefined' && wx.setUserCloudStorage) {
+                wx.setUserCloudStorage({
+                    KVDataList: [{ key: `daily_score_${getTodayString()}`, value: gameTimeSeconds.toString() }]
+                });
+            }
+
+            const m = Math.floor(gameTimeSeconds / 60).toString().padStart(2, '0');
+            const s = (gameTimeSeconds % 60).toString().padStart(2, '0');
+            showResultModal({
+                type: 'victory',
+                title: '擂台通关！',
+                stars: 3,
+                stats: [
+                    { label: '通关用时', value: `${m}:${s}` },
+                    { label: '最高连击', value: levelMaxCombo >= 2 ? `×${levelMaxCombo}` : '×1' },
+                    { label: '奖励', value: '+100' }
+                ],
+                primaryText: '炫耀一下',
+                primaryColor: 0xFFA726,
+                secondaryText: '返回首页',
+                onPrimary: () => {
+                    if (typeof wx !== 'undefined' && wx.shareAppMessage) {
+                        wx.shareAppMessage({
+                            title: `我用时${m}分${s}秒通关了今天的魔鬼擂台，不服来战！`
+                        });
+                    }
+                    gameContainer.visible = false;
+                    homeContainer.visible = true;
+                    updateGlobalBackground(false);
+                },
+                onSecondary: () => {
+                    gameContainer.visible = false;
+                    homeContainer.visible = true;
+                    updateGlobalBackground(false);
+                }
+            });
+        }
+    }, 320);
+}
+
+function handleSlotFullFailure() {
+    const pauseTime = Date.now();
+    if (gameTimerInterval) clearInterval(gameTimerInterval);
+    if (wx.vibrateLong) wx.vibrateLong();
+
+    const emptySlotIndices: number[] = [];
+    for (let i = 0; i < extractedSlots.length; i++) {
+        if (!extractedSlots[i]) emptySlotIndices.push(i);
+    }
+    const rem = getCurrentRemainingTiles();
+    const failSubtitle =
+        rem > 0 && rem <= 15
+            ? `只差 ${rem} 块就过关啦！`
+            : rem > 15 && rem <= 45
+                ? `还剩 ${rem} 块，再坚持一下！`
+                : '暂存区已满，移出3张继续？';
+
+    if (emptySlotIndices.length > 0) {
+        showResultModal({
+            type: 'fail',
+            title: '挑战失败',
+            subtitle: failSubtitle,
+            primaryText: '看视频复活 (移出3张)',
+            primaryColor: 0x66BB6A,
+            secondaryText: '重新挑战',
+            onPrimary: () => {
+                checkAndWatchAd(() => {
+                    levelRevived = true;
+                    playerData.props.extract++;
+                    performExtract();
+
+                    if (currentGameMode === 'daily') {
+                        gameStartTime += (Date.now() - pauseTime);
+                        gameTimerInterval = setInterval(() => {
+                            gameTimeSeconds = Math.floor((Date.now() - gameStartTime) / 1000);
+                            const m = Math.floor(gameTimeSeconds / 60).toString().padStart(2, '0');
+                            const s = (gameTimeSeconds % 60).toString().padStart(2, '0');
+                            if (dailyTimerText) dailyTimerText.text = `${m}:${s}`;
+                        }, 1000);
+                    }
+
+                    if (typeof wx !== 'undefined') {
+                        wx.showToast({ title: '复活成功！', icon: 'success' });
+                    }
+                }, () => {
+                    setTimeout(() => checkMatch(), 500);
+                });
+            },
+            onSecondary: () => loadLevel(currentGameMode === 'daily' ? -1 : currentLevel)
+        });
+    } else {
+        showResultModal({
+            type: 'fail',
+            title: '挑战失败',
+            subtitle: rem > 0 ? `仅剩 ${rem} 块，移出区也已满` : '暂存区已满',
+            primaryText: '重新挑战',
+            primaryColor: 0xFF9800,
+            onPrimary: () => loadLevel(currentGameMode === 'daily' ? -1 : currentLevel)
+        });
+    }
+}
+
+function createPropButton(name: string, icon: string, x: number, count?: number, iconTex?: PIXI.Texture) {
     const btn = new PIXI.Container() as any;
     btn.x = x;
+    const w = 82;
+    const h = 42;
+
     const bg = new PIXI.Graphics();
-    bg.beginFill(0xFFFFFF, 0.4);
-    bg.lineStyle(2, 0xFFFFFF, 0.8);
-    bg.drawRoundedRect(-40, -18, 80, 36, 18);
+    // 轻盈磨砂玻璃胶囊（与原版棋盘风格完全统一）
+    bg.beginFill(0xFFFFFF, 0.46);
+    bg.lineStyle(2, 0xFFFFFF, 0.88);
+    bg.drawRoundedRect(-w / 2, -h / 2, w, h, h / 2);
     bg.endFill();
+    btn.addChild(bg);
 
-    const iconText = new PIXI.Text(icon, { fontSize: 16 });
-    iconText.anchor.set(0.5);
-    iconText.position.set(-16, 0);
+    if (iconTex) {
+        const iconSprite = new PIXI.Sprite(iconTex);
+        iconSprite.anchor.set(0.5);
+        iconSprite.width = 24;
+        iconSprite.height = 24;
+        iconSprite.position.set(-18, 0);
+        btn.addChild(iconSprite);
 
-    const label = new PIXI.Text(name, {
-        fontFamily: '"PingFang SC"', fontSize: 13, fill: '#333333', fontWeight: 'bold'
-    });
-    label.anchor.set(0.5);
-    label.position.set(icon ? 12 : 0, 0);
+        const label = new PIXI.Text(name, {
+            fontFamily: '"PingFang SC", sans-serif', fontSize: 12, fill: '#3E2723', fontWeight: 'bold'
+        });
+        label.anchor.set(0.5);
+        label.position.set(13, 0);
+        btn.addChild(label);
+    } else {
+        const iconText = new PIXI.Text(icon, { fontSize: 16 });
+        iconText.anchor.set(0.5);
+        iconText.position.set(-16, 0);
 
-    btn.addChild(bg, iconText, label);
+        const label = new PIXI.Text(name, {
+            fontFamily: '"PingFang SC", sans-serif', fontSize: 13, fill: '#3E2723', fontWeight: 'bold'
+        });
+        label.anchor.set(0.5);
+        label.position.set(icon ? 12 : 0, 0);
+        btn.addChild(iconText, label);
+    }
 
     if (count !== undefined) {
         const badgeBg = new PIXI.Graphics();
-        badgeBg.beginFill(0xFF5252);
-        badgeBg.drawCircle(0, 0, 10);
-        badgeBg.endFill();
-        badgeBg.position.set(30, -14);
+        const badgeX = w / 2 - 4;
+        const badgeY = -h / 2 + 2;
+        badgeBg.position.set(badgeX, badgeY);
 
-        const countText = new PIXI.Text(count > 99 ? '99+' : count.toString(), {
-            fontFamily: 'Arial', fontSize: 10, fill: '#FFFFFF', fontWeight: 'bold'
+        const countText = new PIXI.Text('', {
+            fontFamily: 'Arial, sans-serif', fontSize: 10, fill: '#FFFFFF', fontWeight: 'bold'
         });
         countText.anchor.set(0.5);
-        countText.position.set(30, -14);
+        countText.position.set(badgeX, badgeY);
 
         btn.addChild(badgeBg, countText);
 
         btn.updateCount = (newCount: number) => {
-            countText.text = newCount > 99 ? '99+' : newCount.toString();
-            badgeBg.visible = newCount > 0;
-            countText.visible = newCount > 0;
+            badgeBg.clear();
+            const isEmpty = newCount <= 0;
+            badgeBg.beginFill(isEmpty ? 0x66BB6A : 0xFF7043);
+            badgeBg.lineStyle(1.8, 0xFFFFFF, 0.95);
+            badgeBg.drawCircle(0, 0, 10);
+            badgeBg.endFill();
+            countText.text = isEmpty ? '+' : (newCount > 99 ? '99+' : newCount.toString());
+            badgeBg.visible = true;
+            countText.visible = true;
         };
         btn.updateCount(count);
     }
@@ -5088,7 +6253,10 @@ const basesToLoad = [
     fruitBase2,
     shopIconBase,
     homeIconBase,
-    vfxIconBase
+    vfxIconBase,
+    restartIconTex.baseTexture,
+    lockIconTex.baseTexture,
+    coinIconTex.baseTexture
 ];
 
 const uniqueBases = Array.from(new Set(basesToLoad));

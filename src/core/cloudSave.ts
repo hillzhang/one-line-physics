@@ -17,6 +17,8 @@ export interface PlayerData {
     lastDailySharePopupDate?: string;
     settings: { bgm: boolean; sfx: boolean; vibration: boolean; nickname?: string; dailyShareDate?: string; };
     unlockedItems: string[];
+    levelStars?: Record<string, number>;
+    starChestClaimed?: number;
     lastUpdated: number;
 }
 
@@ -68,6 +70,8 @@ function normalizePlayerData(raw: any, defaultData: PlayerData): PlayerData {
             ...(src.settings || {}),
         },
         unlockedItems: Array.isArray(src.unlockedItems) ? [...src.unlockedItems] : [],
+        levelStars: src.levelStars && typeof src.levelStars === 'object' ? { ...src.levelStars } : {},
+        starChestClaimed: typeof src.starChestClaimed === 'number' && !isNaN(src.starChestClaimed) && src.starChestClaimed >= 0 ? Math.floor(src.starChestClaimed) : 0,
         lastUpdated: typeof src.lastUpdated === 'number' && !isNaN(src.lastUpdated) ? src.lastUpdated : 0,
     };
     if (!normalized.dailyShareDate && src.settings?.dailyShareDate) {
@@ -253,6 +257,15 @@ class CloudSaveManager {
                 vfx: unionArrays(local.unlocked?.vfx, cloud.unlocked?.vfx),
             },
             unlockedItems: unionArrays(local.unlockedItems, cloud.unlockedItems),
+            levelStars: (() => {
+                const res: Record<string, number> = { ...(cloud.levelStars || {}) };
+                const localStars = local.levelStars || {};
+                for (const k of Object.keys(localStars)) {
+                    res[k] = Math.max(res[k] || 0, localStars[k] || 0);
+                }
+                return res;
+            })(),
+            starChestClaimed: Math.max(local.starChestClaimed || 0, cloud.starChestClaimed || 0),
             // 3. 深拷贝对象避免引用污染
             equipped: { ...base.equipped },
             props: { ...base.props },
