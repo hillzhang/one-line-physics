@@ -18,7 +18,7 @@ const MEDIA_ASSETS = 'subMediaAssets/';
 const EXTRA_MEDIA_ASSETS = 'subMediaExtra/';
 import { LevelGenerator, TileData } from './core/LevelGenerator';
 import { loadingArtBase64 } from './loadingArtBase64';
-import { cloudSave, PlayerData } from './core/cloudSave';
+import { cloudSave, PlayerData, GlobalRankResponse } from './core/cloudSave';
 
 function getTodayString() {
     const d = new Date();
@@ -923,10 +923,12 @@ function updateGlobalBackground(isGameActive = false, level = 1) {
         // 首页和商城界面，始终保持固定的主题背景
         bgSprite.texture = homeBgTexture;
         fitBgSpriteToScreen();
+        if (bgmAudio) bgmAudio.volume = 0.5;
         playBGM(); // 播放首页背景音乐
         return;
     }
-    stopBGM(); // 进入游戏暂停首页音乐
+    if (bgmAudio) bgmAudio.volume = 0.25; // 局内降低背景音乐音量，避免盖过消除音效
+    playBGM(); // 受设置页 bgm 开关控制
 
     // 进入游戏后，才会应用玩家在商城里装备的皮肤
     const equippedBg = SHOP_ITEMS.bgs.find((b: any) => b.id === playerData.equipped.bg) || SHOP_ITEMS.bgs[0];
@@ -1063,44 +1065,331 @@ if (typeof wx !== 'undefined' && wx.getOpenDataContext) {
 }
 
 // 排行榜控制状态
-let currentRankMode: 'main' | 'daily' = 'main';
+let currentRankMode: 'main' | 'daily' | 'global' = 'main';
 
 const rankTabsContainer = new PIXI.Container();
 rankTabsContainer.position.set(screenWidth / 2, rankPanelY + 46);
 rankTabsContainer.interactive = true; // 拦截点击
 
-// 模式选择 (主线闯关 vs 每日擂台)
+// 模式选择 (主线好友 vs 每日擂台 vs 全服榜)
 const modeSegmentContainer = new PIXI.Container();
 modeSegmentContainer.position.set(0, 6);
 
 const modeBg = new PIXI.Graphics();
 modeBg.beginFill(0xEFEBE9);
 modeBg.lineStyle(1.5, 0xD7CCC8);
-modeBg.drawRoundedRect(-114, -18, 228, 36, 18);
+modeBg.drawRoundedRect(-147, -18, 294, 36, 18);
 modeBg.endFill();
 
 const modeSlider = new PIXI.Graphics();
 modeSegmentContainer.addChild(modeBg, modeSlider);
 
 const modeMainTab = new PIXI.Container();
-modeMainTab.position.set(-56, 0);
-const modeMainText = new PIXI.Text('🌟 主线闯关', { fontFamily: '"PingFang SC"', fontSize: 13, fill: '#FFFFFF', fontWeight: 'bold' });
+modeMainTab.position.set(-96, 0);
+const modeMainText = new PIXI.Text('好友主线', { fontFamily: '"PingFang SC"', fontSize: 13, fill: '#FFFFFF', fontWeight: 'bold' });
 modeMainText.anchor.set(0.5);
 modeMainTab.addChild(modeMainText);
 modeMainTab.interactive = true;
 modeMainTab.buttonMode = true;
 
 const modeDailyTab = new PIXI.Container();
-modeDailyTab.position.set(56, 0);
-const modeDailyText = new PIXI.Text('🔥 每日擂台', { fontFamily: '"PingFang SC"', fontSize: 13, fill: '#6D4C41', fontWeight: 'bold' });
+modeDailyTab.position.set(0, 0);
+const modeDailyText = new PIXI.Text('好友擂台', { fontFamily: '"PingFang SC"', fontSize: 13, fill: '#6D4C41', fontWeight: 'bold' });
 modeDailyText.anchor.set(0.5);
 modeDailyTab.addChild(modeDailyText);
 modeDailyTab.interactive = true;
 modeDailyTab.buttonMode = true;
 
-modeSegmentContainer.addChild(modeMainTab, modeDailyTab);
+const modeGlobalTab = new PIXI.Container();
+modeGlobalTab.position.set(96, 0);
+const modeGlobalText = new PIXI.Text('全服榜', { fontFamily: '"PingFang SC"', fontSize: 13, fill: '#6D4C41', fontWeight: 'bold' });
+modeGlobalText.anchor.set(0.5);
+modeGlobalTab.addChild(modeGlobalText);
+modeGlobalTab.interactive = true;
+modeGlobalTab.buttonMode = true;
+
+modeSegmentContainer.addChild(modeMainTab, modeDailyTab, modeGlobalTab);
 rankTabsContainer.addChild(modeSegmentContainer);
 rankContainer.addChild(rankTabsContainer);
+
+// ================ 全服榜原生 PIXI 容器 (与开放数据域互斥显示) ================
+const globalRankContainer = new PIXI.Container();
+globalRankContainer.visible = false;
+rankContainer.addChild(globalRankContainer);
+
+let globalRankCache: { data: GlobalRankResponse; fetchedAt: number } | null = null;
+let globalRankLoading = false;
+
+const GLOBAL_LIST_TOP = rankPanelY + 94;
+const GLOBAL_FOOTER_H = 60;
+const GLOBAL_LIST_X = rankPanelX + 16;
+const GLOBAL_LIST_W = rankPanelW - 32;
+const GLOBAL_LIST_H = Math.max(180, rankPanelY + rankPanelH - GLOBAL_FOOTER_H - GLOBAL_LIST_TOP - 18);
+
+const globalListViewport = new PIXI.Container();
+globalListViewport.position.set(GLOBAL_LIST_X, GLOBAL_LIST_TOP);
+globalListViewport.interactive = true;
+
+const globalListMask = new PIXI.Graphics();
+globalListMask.beginFill(0xFFFFFF);
+globalListMask.drawRoundedRect(0, 0, GLOBAL_LIST_W, GLOBAL_LIST_H, 12);
+globalListMask.endFill();
+globalListViewport.addChild(globalListMask);
+
+const globalListScroll = new PIXI.Container();
+globalListScroll.mask = globalListMask;
+globalListViewport.addChild(globalListScroll);
+
+const globalFooterContainer = new PIXI.Container();
+globalFooterContainer.position.set(GLOBAL_LIST_X, rankPanelY + rankPanelH - GLOBAL_FOOTER_H - 12);
+
+const globalSubTxt = new PIXI.Text('', {
+    fontFamily: '"PingFang SC", sans-serif', fontSize: 11, fill: '#A1887F', fontWeight: 'bold'
+});
+globalSubTxt.anchor.set(0.5);
+globalSubTxt.position.set(screenWidth / 2, GLOBAL_LIST_TOP - 12);
+
+globalRankContainer.addChild(globalSubTxt, globalListViewport, globalFooterContainer);
+
+// 全服榜上下拖拽滚动
+let gScrollDragging = false;
+let gScrollStartY = 0;
+let gScrollStartOffset = 0;
+let gScrollMax = 0;
+const onGScrollDown = (e: any) => {
+    gScrollDragging = true;
+    gScrollStartY = e.data.global.y;
+    gScrollStartOffset = globalListScroll.y;
+};
+const onGScrollMove = (e: any) => {
+    if (!gScrollDragging || gScrollMax <= 0) return;
+    const dy = e.data.global.y - gScrollStartY;
+    globalListScroll.y = Math.max(-gScrollMax, Math.min(0, gScrollStartOffset + dy));
+};
+const onGScrollUp = () => { gScrollDragging = false; };
+globalListViewport.on('pointerdown', onGScrollDown);
+globalListViewport.on('pointermove', onGScrollMove);
+globalListViewport.on('pointerup', onGScrollUp);
+globalListViewport.on('pointerupoutside', onGScrollUp);
+
+function hasCustomNickname(): boolean {
+    let nick = '';
+    try { nick = wx.getStorageSync('playerNickname') || playerData.settings.nickname || ''; } catch { nick = playerData.settings.nickname || ''; }
+    const trimmed = nick.trim();
+    return Boolean(trimmed && trimmed !== '匿名玩家');
+}
+
+function renderGlobalRankStateMessage(msg: string, showRetry = false) {
+    while (globalListScroll.children.length > 0) globalListScroll.removeChildAt(0);
+    globalListScroll.y = 0;
+    gScrollMax = 0;
+    const txt = new PIXI.Text(msg, {
+        fontFamily: '"PingFang SC", sans-serif', fontSize: 14, fill: '#8D6E63', fontWeight: 'bold', align: 'center'
+    });
+    txt.anchor.set(0.5);
+    txt.position.set(GLOBAL_LIST_W / 2, GLOBAL_LIST_H / 2 - (showRetry ? 18 : 0));
+    globalListScroll.addChild(txt);
+
+    if (showRetry) {
+        const retryBtn = new PIXI.Container();
+        retryBtn.position.set(GLOBAL_LIST_W / 2, GLOBAL_LIST_H / 2 + 24);
+        const rBg = new PIXI.Graphics();
+        rBg.beginFill(0x8D6E63);
+        rBg.drawRoundedRect(-44, -15, 88, 30, 15);
+        rBg.endFill();
+        const rTxt = new PIXI.Text('重新加载', {
+            fontFamily: '"PingFang SC", sans-serif', fontSize: 12, fill: '#FFFFFF', fontWeight: 'bold'
+        });
+        rTxt.anchor.set(0.5);
+        retryBtn.addChild(rBg, rTxt);
+        retryBtn.interactive = true;
+        retryBtn.buttonMode = true;
+        retryBtn.on('pointerup', () => loadAndRenderGlobalRank(true));
+        globalListScroll.addChild(retryBtn);
+    }
+}
+
+function renderGlobalRankData(data: GlobalRankResponse) {
+    while (globalListScroll.children.length > 0) globalListScroll.removeChildAt(0);
+    while (globalFooterContainer.children.length > 0) globalFooterContainer.removeChildAt(0);
+
+    const minLv = data.minLevel || 10;
+    globalSubTxt.text = `满 ${minLv} 关即可上榜 · 实时更新`;
+
+    const rowH = 44;
+    const rowGap = 6;
+    if (!data.list.length) {
+        renderGlobalRankStateMessage('暂无排行数据，快去冲关吧！', false);
+    } else {
+        data.list.forEach((item, idx) => {
+            const row = new PIXI.Container();
+            row.position.set(0, idx * (rowH + rowGap));
+
+            const bg = new PIXI.Graphics();
+            bg.beginFill(item.isMe ? 0xFFF3E0 : 0xFFFFFF);
+            bg.lineStyle(item.isMe ? 2 : 1, item.isMe ? 0xFF9800 : 0xE6D8CE);
+            bg.drawRoundedRect(0, 0, GLOBAL_LIST_W, rowH, 12);
+            bg.endFill();
+            row.addChild(bg);
+
+            // 前三名与好友榜统一使用 🥇 / 🥈 / 🥉 奖牌
+            if (item.rank <= 3) {
+                const medals = ['🥇', '🥈', '🥉'];
+                const mTxt = new PIXI.Text(medals[item.rank - 1], {
+                    fontSize: 22
+                });
+                mTxt.anchor.set(0.5);
+                mTxt.position.set(24, rowH / 2 + 1);
+                row.addChild(mTxt);
+            } else {
+                const rTxt = new PIXI.Text(String(item.rank), {
+                    fontFamily: 'Arial, sans-serif', fontSize: 14, fill: '#8D6E63', fontWeight: 'bold'
+                });
+                rTxt.anchor.set(0.5);
+                rTxt.position.set(24, rowH / 2);
+                row.addChild(rTxt);
+            }
+
+            const dispName = item.nickname.length > 12 ? item.nickname.slice(0, 12) + '...' : item.nickname;
+            const nTxt = new PIXI.Text(item.isMe ? `${dispName} (我)` : dispName, {
+                fontFamily: '"PingFang SC", sans-serif',
+                fontSize: 14,
+                fill: item.isMe ? '#E65100' : '#4E342E',
+                fontWeight: 'bold'
+            });
+            nTxt.anchor.set(0, 0.5);
+            nTxt.position.set(48, rowH / 2);
+            row.addChild(nTxt);
+
+            // 轻盈极简的 AI 标识（保持透明可区分，同时不抢视觉焦点）
+            if (item.isBot) {
+                const tagTxt = new PIXI.Text('', {
+                    fontFamily: 'Arial, sans-serif', fontSize: 10, fill: '#BDB0A4', fontWeight: 'bold'
+                });
+                tagTxt.anchor.set(0, 0.5);
+                tagTxt.position.set(48 + nTxt.width + 6, rowH / 2 + 1);
+                row.addChild(tagTxt);
+            }
+
+            const lvTxt = new PIXI.Text(`第 ${item.level} 关`, {
+                fontFamily: '"PingFang SC", sans-serif',
+                fontSize: 13,
+                fill: '#5D4037',
+                fontWeight: 'bold'
+            });
+            lvTxt.anchor.set(1, 0.5);
+            lvTxt.position.set(GLOBAL_LIST_W - 14, rowH / 2);
+            row.addChild(lvTxt);
+
+            globalListScroll.addChild(row);
+        });
+        const totalH = data.list.length * (rowH + rowGap) - rowGap;
+        gScrollMax = Math.max(0, totalH - GLOBAL_LIST_H);
+        globalListScroll.y = 0;
+    }
+
+    // 底部固定「我的排名」栏（突出追赶差距）
+    const fBg = new PIXI.Graphics();
+    fBg.beginFill(0xF5EFE6);
+    fBg.lineStyle(2, 0xFF9800, 0.85);
+    fBg.drawRoundedRect(0, 0, GLOBAL_LIST_W, 52, 14);
+    fBg.endFill();
+    globalFooterContainer.addChild(fBg);
+
+    const meName = data.me?.nickname || (playerData.settings.nickname || '我的名片');
+    const meLv = data.me?.level || (playerData.level || 1);
+    const shortMe = meName.length > 10 ? meName.slice(0, 10) + '...' : meName;
+
+    let meStatusStr = '未上榜';
+    if (data.me?.rank) {
+        if (data.me.rank === 1) {
+            meStatusStr = '第1名 · 当前全服榜首';
+        } else if (typeof data.me.gapToPrev === 'number' && data.me.gapToPrev > 0) {
+            meStatusStr = `第${data.me.rank}名 · 距上一名差 ${data.me.gapToPrev} 关`;
+        } else {
+            meStatusStr = `第${data.me.rank}名 · 与上一名并列`;
+        }
+    } else if (typeof data.me?.needToQualify === 'number' && data.me.needToQualify > 0) {
+        meStatusStr = `再过 ${data.me.needToQualify} 关即可上榜`;
+    }
+
+    const myRankTxt = new PIXI.Text(meStatusStr, {
+        fontFamily: '"PingFang SC", sans-serif', fontSize: 12, fill: '#E65100', fontWeight: 'bold'
+    });
+    myRankTxt.anchor.set(0, 0.5);
+    myRankTxt.position.set(12, 17);
+
+    const myInfoTxt = new PIXI.Text(`${shortMe} · 第 ${meLv} 关`, {
+        fontFamily: '"PingFang SC", sans-serif', fontSize: 13, fill: '#4E342E', fontWeight: 'bold'
+    });
+    myInfoTxt.anchor.set(0, 0.5);
+    myInfoTxt.position.set(12, 36);
+    globalFooterContainer.addChild(myRankTxt, myInfoTxt);
+
+    // 仅未自定义昵称时展示「改名上榜」轻引导按钮
+    const renameLabel = hasCustomNickname() ? '改名' : '改名上榜';
+    const renameBtn = new PIXI.Container();
+    const rbW = hasCustomNickname() ? 52 : 76;
+    renameBtn.position.set(GLOBAL_LIST_W - rbW / 2 - 10, 26);
+    const rbBg = new PIXI.Graphics();
+    rbBg.beginFill(hasCustomNickname() ? 0xA1887F : 0xFF9800);
+    rbBg.drawRoundedRect(-rbW / 2, -14, rbW, 28, 14);
+    rbBg.endFill();
+    const rbTxt = new PIXI.Text(renameLabel, {
+        fontFamily: '"PingFang SC", sans-serif', fontSize: 11, fill: '#FFFFFF', fontWeight: 'bold'
+    });
+    rbTxt.anchor.set(0.5);
+    renameBtn.addChild(rbBg, rbTxt);
+    renameBtn.interactive = true;
+    renameBtn.buttonMode = true;
+    renameBtn.on('pointerup', () => {
+        if (typeof wx === 'undefined' || !wx.showModal) return;
+        wx.showModal({
+            title: '修改名片',
+            content: '',
+            editable: true,
+            placeholderText: '起个响亮的名字...',
+            success: async (res: any) => {
+                if (res.confirm && res.content) {
+                    const newName = String(res.content).trim().substring(0, 12);
+                    if (!newName) return;
+                    const sec = await cloudSave.checkMsgSec(newName, 1);
+                    if (sec.ok && !sec.pass) {
+                        wx.showToast({ title: '昵称含违规内容，请换一个', icon: 'none' });
+                        return;
+                    }
+                    try { wx.setStorageSync('playerNickname', newName); } catch { }
+                    playerData.settings.nickname = newName;
+                    savePlayerData('main', undefined, true);
+                    globalRankCache = null;
+                    setTimeout(() => loadAndRenderGlobalRank(true), 400);
+                }
+            }
+        });
+    });
+    globalFooterContainer.addChild(renameBtn);
+}
+
+async function loadAndRenderGlobalRank(force = false) {
+    if (!force && globalRankCache && Date.now() - globalRankCache.fetchedAt < 30000) {
+        renderGlobalRankData(globalRankCache.data);
+        return;
+    }
+    if (globalRankLoading) return;
+    globalRankLoading = true;
+    globalSubTxt.text = '正在同步全服榜单...';
+    renderGlobalRankStateMessage('正在加载全服榜单...', false);
+
+    const data = await cloudSave.fetchGlobalLeaderboard(50);
+    globalRankLoading = false;
+    if (data) {
+        globalRankCache = { data, fetchedAt: Date.now() };
+        if (currentRankMode === 'global') renderGlobalRankData(data);
+    } else {
+        globalSubTxt.text = '暂时无法获取全服数据';
+        if (currentRankMode === 'global') renderGlobalRankStateMessage('榜单暂不可用，请稍后重试', true);
+    }
+}
 
 let sharedSpriteRef: PIXI.Sprite | null = null;
 rankContainer.children.forEach(c => {
@@ -1112,19 +1401,36 @@ rankContainer.children.forEach(c => {
 const updateRankUI = () => {
     // 更新模式滑块
     modeSlider.clear();
+    modeMainText.style.fill = '#6D4C41';
+    modeDailyText.style.fill = '#6D4C41';
+    modeGlobalText.style.fill = '#6D4C41';
     if (currentRankMode === 'main') {
         modeSlider.beginFill(0xF59E0B);
-        modeSlider.drawRoundedRect(-110, -14, 108, 28, 14);
+        modeSlider.drawRoundedRect(-143, -14, 94, 28, 14);
         modeMainText.style.fill = '#FFFFFF';
-        modeDailyText.style.fill = '#6D4C41';
-    } else {
+        rankHeaderTitle.text = '🏆 好友排行榜';
+    } else if (currentRankMode === 'daily') {
         modeSlider.beginFill(0xEC4899);
-        modeSlider.drawRoundedRect(2, -14, 108, 28, 14);
-        modeMainText.style.fill = '#6D4C41';
+        modeSlider.drawRoundedRect(-47, -14, 94, 28, 14);
         modeDailyText.style.fill = '#FFFFFF';
+        rankHeaderTitle.text = '🏆 好友排行榜';
+    } else {
+        modeSlider.beginFill(0x8D6E63);
+        modeSlider.drawRoundedRect(49, -14, 94, 28, 14);
+        modeGlobalText.style.fill = '#FFFFFF';
+        rankHeaderTitle.text = '🌍 全服排行榜';
     }
     modeSlider.endFill();
 
+    if (currentRankMode === 'global') {
+        if (sharedSpriteRef) sharedSpriteRef.visible = false;
+        dateSelectorContainer.visible = false;
+        globalRankContainer.visible = true;
+        loadAndRenderGlobalRank(false);
+        return;
+    }
+
+    globalRankContainer.visible = false;
     if (sharedSpriteRef) sharedSpriteRef.visible = true;
 
     if (typeof wx !== 'undefined' && typeof wx.getOpenDataContext === 'function') {
@@ -1149,6 +1455,8 @@ modeMainTab.on('pointerdown', () => { currentRankMode = 'main'; updateRankUI(); 
 modeMainTab.on('touchstart', () => { currentRankMode = 'main'; updateRankUI(); });
 modeDailyTab.on('pointerdown', () => { currentRankMode = 'daily'; updateRankUI(); });
 modeDailyTab.on('touchstart', () => { currentRankMode = 'daily'; updateRankUI(); });
+modeGlobalTab.on('pointerdown', () => { currentRankMode = 'global'; updateRankUI(); });
+modeGlobalTab.on('touchstart', () => { currentRankMode = 'global'; updateRankUI(); });
 
 let dailyRankOffset = 0;
 const dateSelectorContainer = new PIXI.Container();
@@ -2391,8 +2699,8 @@ function initHomeScreen() {
         avatarText.position.set(-panelW / 2 + 54, 0);
 
         let displayNickname = nickname;
-        if (displayNickname.length > 8) {
-            displayNickname = displayNickname.substring(0, 8) + '...';
+        if (displayNickname.length > 12) {
+            displayNickname = displayNickname.substring(0, 12) + '...';
         }
 
         const nameText = new PIXI.Text(displayNickname, {
@@ -2417,9 +2725,15 @@ function initHomeScreen() {
                 content: '',
                 editable: true,
                 placeholderText: '起个响亮的名字...',
-                success: (res) => {
+                success: async (res) => {
                     if (res.confirm && res.content) {
-                        const newName = res.content.substring(0, 12);
+                        const newName = String(res.content).trim().substring(0, 12);
+                        if (!newName) return;
+                        const sec = await cloudSave.checkMsgSec(newName, 1);
+                        if (sec.ok && !sec.pass) {
+                            wx.showToast({ title: '昵称含违规内容，请换一个', icon: 'none' });
+                            return;
+                        }
                         wx.setStorageSync('playerNickname', newName);
                         playerData.settings.nickname = newName;
                         savePlayerData();
@@ -2512,7 +2826,7 @@ function initHomeScreen() {
             if (val && typeof wx !== 'undefined' && (wx as any).vibrateShort) (wx as any).vibrateShort({ type: 'light' });
         }, undefined, '📳');
 
-        const versionText = new PIXI.Text('版本 v1.1.13', {
+        const versionText = new PIXI.Text('版本 v1.1.15', {
             fontFamily: '"PingFang SC", sans-serif', fontSize: 12, fill: '#A19991'
         });
         versionText.anchor.set(0.5);

@@ -22,6 +22,28 @@ export interface PlayerData {
     lastUpdated: number;
 }
 
+export interface GlobalRankEntry {
+    rank: number;
+    nickname: string;
+    level: number;
+    isMe: boolean;
+    isBot?: boolean;
+}
+
+export interface GlobalRankResponse {
+    ok: boolean;
+    minLevel?: number;
+    totalPlayers: number;
+    list: GlobalRankEntry[];
+    me: {
+        rank: number | null;
+        nickname: string;
+        level: number;
+        gapToPrev?: number | null;
+        needToQualify?: number;
+    } | null;
+}
+
 const CLOUD_API_BASE = 'https://game.infunkids.cn';
 const GAME_ID = 'one-line-physics';
 const TOKEN_KEY = 'one_line_physics_cloud_token';
@@ -231,6 +253,67 @@ class CloudSaveManager {
         this.snapshotGetter = getSnapshot;
         if (this.dirty || this.pushTimer) {
             this.flush();
+        }
+    }
+
+    public async fetchGlobalLeaderboard(limit = 50): Promise<GlobalRankResponse | null> {
+        if (typeof wx === 'undefined' || !wx.request) return null;
+        try {
+            if (!this.token) {
+                this.token = await this.loginWithWx();
+                if (this.token) {
+                    try { wx.setStorageSync(TOKEN_KEY, this.token); } catch { }
+                } else {
+                    return null;
+                }
+            }
+            const path = `/api/rank?gameId=${encodeURIComponent(GAME_ID)}&limit=${limit}`;
+            let res = await this.request('GET', path);
+            if (res.statusCode === 401) {
+                this.token = await this.loginWithWx();
+                if (this.token) {
+                    try { wx.setStorageSync(TOKEN_KEY, this.token); } catch { }
+                    res = await this.request('GET', path);
+                }
+            }
+            if (res.statusCode === 200 && res.data?.ok && Array.isArray(res.data.list)) {
+                return res.data as GlobalRankResponse;
+            }
+            return null;
+        } catch {
+            return null;
+        }
+    }
+
+    /** 复用云服务 POST /api/msg-sec-check（与 sudoku 同接口）进行微信文本安全校验 */
+    public async checkMsgSec(content: string, scene = 1): Promise<{ ok: boolean; pass: boolean; suggest?: string }> {
+        const text = (content || '').trim();
+        if (!text) return { ok: false, pass: false };
+        if (typeof wx === 'undefined' || !wx.request) return { ok: true, pass: true };
+        try {
+            if (!this.token) {
+                this.token = await this.loginWithWx();
+                if (this.token) {
+                    try { wx.setStorageSync(TOKEN_KEY, this.token); } catch { }
+                } else {
+                    return { ok: false, pass: true };
+                }
+            }
+            const payload = { content: text, scene };
+            let res = await this.request('POST', '/api/msg-sec-check', payload);
+            if (res.statusCode === 401) {
+                this.token = await this.loginWithWx();
+                if (this.token) {
+                    try { wx.setStorageSync(TOKEN_KEY, this.token); } catch { }
+                    res = await this.request('POST', '/api/msg-sec-check', payload);
+                }
+            }
+            if (res.statusCode === 200 && res.data?.ok) {
+                return { ok: true, pass: res.data.pass !== false, suggest: res.data.suggest };
+            }
+            return { ok: false, pass: true };
+        } catch {
+            return { ok: false, pass: true };
         }
     }
 
